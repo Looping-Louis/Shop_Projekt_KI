@@ -1,0 +1,652 @@
+{
+  "category": "Powerbanks",
+  "currency": "EUR",
+  "synthetic": true,
+  "seller_rating_scale_max": 5,
+  "field_notes": {
+    "price_cents": "Artikelpreis in Eurocent, ohne Versand.",
+    "shipping_cents": "Versandkosten für ein Stück in Eurocent. 0 bedeutet versandkostenfrei.",
+    "delivery_workdays": "Lieferzeit ab Bestellung in Werktagen.",
+    "usb_c_output_ports": "Anzahl der USB-C-Ausgangsbuchsen. Ein festes Kabel zählt separat.",
+    "wireless_output_w": "Maximale kabellose Ausgangsleistung. 0 bedeutet, dass nur Laden per Kabel möglich ist.",
+    "extra_usb_c_cable_included": "Ein zusätzliches, abnehmbares USB-C-Kabel liegt diesem Angebot bei."
+  },
+  "products": [
+    {
+      "id": "PB-001",
+      "name": "PicoPort Mini 5",
+      "brand": "PicoPort",
+      "description": "Kompakte Powerbank mit einem USB-C-Anschluss für unterwegs.",
+      "attributes": {
+        "capacity_mah": 5000,
+        "max_single_usb_c_output_w": 15,
+        "usb_c_output_ports": 1,
+        "usb_a_output_ports": 0,
+        "weight_g": 105,
+        "wireless_output_w": 0,
+        "integrated_usb_c_cable": false
+      },
+      "offers": [
+        {
+          "id": "PB-001-A1",
+          "seller": "Kabelkiste",
+          "seller_rating": 4.2,
+          "price_cents": 1090,
+          "shipping_cents": 490,
+          "delivery_workdays": 4,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": false
+          }
+        },
+        {
+          "id": "PB-001-A2",
+          "seller": "Stromregal",
+          "seller_rating": 4.8,
+          "price_cents": 1390,
+          "shipping_cents": 0,
+          "delivery_workdays": 2,
+          "attributes": {
+            "color": "Blau",
+            "extra_usb_c_cable_included": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "PB-002",
+      "name": "PicoPort Mini 10",
+      "brand": "PicoPort",
+      "description": "Flaches Modell mit zwei Ausgängen für Smartphone und Zubehör.",
+      "attributes": {
+        "capacity_mah": 10000,
+        "max_single_usb_c_output_w": 20,
+        "usb_c_output_ports": 1,
+        "usb_a_output_ports": 1,
+        "weight_g": 185,
+        "wireless_output_w": 0,
+        "integrated_usb_c_cable": false
+      },
+      "offers": [
+        {
+          "id": "PB-002-A1",
+          "seller": "Kabelkiste",
+          "seller_rating": 4.2,
+          "price_cents": 1590,
+          "shipping_cents": 690,
+          "delivery_workdays": 5,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": false
+          }
+        },
+        {
+          "id": "PB-002-A2",
+          "seller": "Stromregal",
+          "seller_rating": 4.8,
+          "price_cents": 1990,
+          "shipping_cents": 0,
+          "delivery_workdays": 3,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": true
+          }
+        },
+        {
+          "id": "PB-002-A3",
+          "seller": "Ladepunkt Direkt",
+          "seller_rating": 4.9,
+          "price_cents": 2090,
+          "shipping_cents": 190,
+          "delivery_workdays": 1,
+          "attributes": {
+            "color": "Weiß",
+            "extra_usb_c_cable_included": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "PB-003",
+      "name": "PicoPort Mini 10 Plus",
+      "brand": "PicoPort",
+      "description": "Variante mit zwei USB-C-Ausgängen und integriertem USB-C-Kabel.",
+      "attributes": {
+        "capacity_mah": 10000,
+        "max_single_usb_c_output_w": 30,
+        "usb_c_output_ports": 2,
+        "usb_a_output_ports": 0,
+        "weight_g": 198,
+        "wireless_output_w": 0,
+        "integrated_usb_c_cable": true
+      },
+      "offers": [
+        {
+          "id": "PB-003-A1",
+          "seller": "Voltversand",
+          "seller_rating": 4.5,
+          "price_cents": 2390,
+          "shipping_cents": 290,
+          "delivery_workdays": 3,
+          "attributes": {
+            "color": "Blau",
+            "extra_usb_c_cable_included": false
+          }
+        },
+        {
+          "id": "PB-003-A2",
+          "seller": "Stromregal",
+          "seller_rating": 4.8,
+          "price_cents": 2690,
+          "shipping_cents": 0,
+          "delivery_workdays": 2,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": false
+          }
+        },
+        {
+          "id": "PB-003-A3",
+          "seller": "Ladepunkt Direkt",
+          "seller_rating": 4.9,
+          "price_cents": 2890,
+          "shipping_cents": 0,
+          "delivery_workdays": 1,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "PB-004",
+      "name": "Nuvora Magnet 5",
+      "brand": "Nuvora",
+      "description": "Magnetische Auflage zum kabellosen Laden kompatibler Smartphones.",
+      "attributes": {
+        "capacity_mah": 5000,
+        "max_single_usb_c_output_w": 20,
+        "usb_c_output_ports": 1,
+        "usb_a_output_ports": 0,
+        "weight_g": 136,
+        "wireless_output_w": 7.5,
+        "integrated_usb_c_cable": false
+      },
+      "offers": [
+        {
+          "id": "PB-004-A1",
+          "seller": "Techniknest",
+          "seller_rating": 4.6,
+          "price_cents": 1690,
+          "shipping_cents": 390,
+          "delivery_workdays": 3,
+          "attributes": {
+            "color": "Weiß",
+            "extra_usb_c_cable_included": false
+          }
+        },
+        {
+          "id": "PB-004-A2",
+          "seller": "Voltversand",
+          "seller_rating": 4.5,
+          "price_cents": 1890,
+          "shipping_cents": 190,
+          "delivery_workdays": 2,
+          "attributes": {
+            "color": "Blau",
+            "extra_usb_c_cable_included": true
+          }
+        },
+        {
+          "id": "PB-004-A3",
+          "seller": "Ladepunkt Direkt",
+          "seller_rating": 4.9,
+          "price_cents": 2290,
+          "shipping_cents": 0,
+          "delivery_workdays": 1,
+          "attributes": {
+            "color": "Weiß",
+            "extra_usb_c_cable_included": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "PB-005",
+      "name": "Nuvora Magnet 10",
+      "brand": "Nuvora",
+      "description": "Magnetische Powerbank mit 15 Watt kabelloser Ladeleistung und ausklappbarem Standfuß.",
+      "attributes": {
+        "capacity_mah": 10000,
+        "max_single_usb_c_output_w": 20,
+        "usb_c_output_ports": 1,
+        "usb_a_output_ports": 0,
+        "weight_g": 224,
+        "wireless_output_w": 15,
+        "integrated_usb_c_cable": false
+      },
+      "offers": [
+        {
+          "id": "PB-005-A1",
+          "seller": "Kabelkiste",
+          "seller_rating": 4.2,
+          "price_cents": 2990,
+          "shipping_cents": 490,
+          "delivery_workdays": 4,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": false
+          }
+        },
+        {
+          "id": "PB-005-A2",
+          "seller": "Techniknest",
+          "seller_rating": 4.6,
+          "price_cents": 3290,
+          "shipping_cents": 0,
+          "delivery_workdays": 3,
+          "attributes": {
+            "color": "Weiß",
+            "extra_usb_c_cable_included": true
+          }
+        },
+        {
+          "id": "PB-005-A3",
+          "seller": "Ladepunkt Direkt",
+          "seller_rating": 4.9,
+          "price_cents": 3490,
+          "shipping_cents": 190,
+          "delivery_workdays": 1,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "PB-006",
+      "name": "Nuvora Slim 10",
+      "brand": "Nuvora",
+      "description": "Leichtes Modell mit zwei USB-C-Ausgängen und 30 Watt für ein einzelnes Gerät.",
+      "attributes": {
+        "capacity_mah": 10000,
+        "max_single_usb_c_output_w": 30,
+        "usb_c_output_ports": 2,
+        "usb_a_output_ports": 0,
+        "weight_g": 165,
+        "wireless_output_w": 0,
+        "integrated_usb_c_cable": false
+      },
+      "offers": [
+        {
+          "id": "PB-006-A1",
+          "seller": "Stromregal",
+          "seller_rating": 4.8,
+          "price_cents": 2390,
+          "shipping_cents": 0,
+          "delivery_workdays": 3,
+          "attributes": {
+            "color": "Silber",
+            "extra_usb_c_cable_included": false
+          }
+        },
+        {
+          "id": "PB-006-A2",
+          "seller": "Voltversand",
+          "seller_rating": 4.5,
+          "price_cents": 2090,
+          "shipping_cents": 390,
+          "delivery_workdays": 4,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": false
+          }
+        },
+        {
+          "id": "PB-006-A3",
+          "seller": "Ladepunkt Direkt",
+          "seller_rating": 4.9,
+          "price_cents": 2690,
+          "shipping_cents": 0,
+          "delivery_workdays": 1,
+          "attributes": {
+            "color": "Silber",
+            "extra_usb_c_cable_included": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "PB-007",
+      "name": "Teralume Travel 20",
+      "brand": "Teralume",
+      "description": "Reisemodell mit drei Anschlüssen und einer digitalen Ladestandsanzeige.",
+      "attributes": {
+        "capacity_mah": 20000,
+        "max_single_usb_c_output_w": 30,
+        "usb_c_output_ports": 2,
+        "usb_a_output_ports": 1,
+        "weight_g": 310,
+        "wireless_output_w": 0,
+        "integrated_usb_c_cable": false
+      },
+      "offers": [
+        {
+          "id": "PB-007-A1",
+          "seller": "Kabelkiste",
+          "seller_rating": 4.2,
+          "price_cents": 2490,
+          "shipping_cents": 590,
+          "delivery_workdays": 5,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": false
+          }
+        },
+        {
+          "id": "PB-007-A2",
+          "seller": "Techniknest",
+          "seller_rating": 4.6,
+          "price_cents": 2890,
+          "shipping_cents": 0,
+          "delivery_workdays": 3,
+          "attributes": {
+            "color": "Blau",
+            "extra_usb_c_cable_included": true
+          }
+        },
+        {
+          "id": "PB-007-A3",
+          "seller": "Voltversand",
+          "seller_rating": 4.5,
+          "price_cents": 2790,
+          "shipping_cents": 190,
+          "delivery_workdays": 2,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": true
+          }
+        },
+        {
+          "id": "PB-007-A4",
+          "seller": "Ladepunkt Direkt",
+          "seller_rating": 4.9,
+          "price_cents": 3190,
+          "shipping_cents": 0,
+          "delivery_workdays": 1,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "PB-008",
+      "name": "Teralume Travel 20 Pro",
+      "brand": "Teralume",
+      "description": "Reisemodell mit 65 Watt USB-C-Leistung und integriertem USB-C-Kabel.",
+      "attributes": {
+        "capacity_mah": 20000,
+        "max_single_usb_c_output_w": 65,
+        "usb_c_output_ports": 2,
+        "usb_a_output_ports": 1,
+        "weight_g": 355,
+        "wireless_output_w": 0,
+        "integrated_usb_c_cable": true
+      },
+      "offers": [
+        {
+          "id": "PB-008-A1",
+          "seller": "Kabelkiste",
+          "seller_rating": 4.2,
+          "price_cents": 3890,
+          "shipping_cents": 690,
+          "delivery_workdays": 5,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": false
+          }
+        },
+        {
+          "id": "PB-008-A2",
+          "seller": "Stromregal",
+          "seller_rating": 4.8,
+          "price_cents": 4290,
+          "shipping_cents": 0,
+          "delivery_workdays": 3,
+          "attributes": {
+            "color": "Blau",
+            "extra_usb_c_cable_included": false
+          }
+        },
+        {
+          "id": "PB-008-A3",
+          "seller": "Ladepunkt Direkt",
+          "seller_rating": 4.9,
+          "price_cents": 4590,
+          "shipping_cents": 0,
+          "delivery_workdays": 1,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "PB-009",
+      "name": "Fennvolt Work 20",
+      "brand": "Fennvolt",
+      "description": "Powerbank mit 65 Watt für kompatible Notebooks und einem zusätzlichen USB-A-Ausgang.",
+      "attributes": {
+        "capacity_mah": 20000,
+        "max_single_usb_c_output_w": 65,
+        "usb_c_output_ports": 1,
+        "usb_a_output_ports": 1,
+        "weight_g": 332,
+        "wireless_output_w": 0,
+        "integrated_usb_c_cable": false
+      },
+      "offers": [
+        {
+          "id": "PB-009-A1",
+          "seller": "Techniknest",
+          "seller_rating": 4.6,
+          "price_cents": 3790,
+          "shipping_cents": 0,
+          "delivery_workdays": 4,
+          "attributes": {
+            "color": "Silber",
+            "extra_usb_c_cable_included": false
+          }
+        },
+        {
+          "id": "PB-009-A2",
+          "seller": "Voltversand",
+          "seller_rating": 4.5,
+          "price_cents": 3690,
+          "shipping_cents": 290,
+          "delivery_workdays": 2,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": true
+          }
+        },
+        {
+          "id": "PB-009-A3",
+          "seller": "Ladepunkt Direkt",
+          "seller_rating": 4.9,
+          "price_cents": 4190,
+          "shipping_cents": 0,
+          "delivery_workdays": 1,
+          "attributes": {
+            "color": "Silber",
+            "extra_usb_c_cable_included": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "PB-010",
+      "name": "Fennvolt Work 24",
+      "brand": "Fennvolt",
+      "description": "Notebook-Powerbank mit 100 Watt an einem USB-C-Ausgang und drei Anschlüssen.",
+      "attributes": {
+        "capacity_mah": 24000,
+        "max_single_usb_c_output_w": 100,
+        "usb_c_output_ports": 2,
+        "usb_a_output_ports": 1,
+        "weight_g": 465,
+        "wireless_output_w": 0,
+        "integrated_usb_c_cable": false
+      },
+      "offers": [
+        {
+          "id": "PB-010-A1",
+          "seller": "Kabelkiste",
+          "seller_rating": 4.2,
+          "price_cents": 5490,
+          "shipping_cents": 590,
+          "delivery_workdays": 5,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": false
+          }
+        },
+        {
+          "id": "PB-010-A2",
+          "seller": "Stromregal",
+          "seller_rating": 4.8,
+          "price_cents": 5890,
+          "shipping_cents": 0,
+          "delivery_workdays": 3,
+          "attributes": {
+            "color": "Silber",
+            "extra_usb_c_cable_included": true
+          }
+        },
+        {
+          "id": "PB-010-A3",
+          "seller": "Ladepunkt Direkt",
+          "seller_rating": 4.9,
+          "price_cents": 6290,
+          "shipping_cents": 0,
+          "delivery_workdays": 1,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "PB-011",
+      "name": "Fennvolt Work 27 Max",
+      "brand": "Fennvolt",
+      "description": "Modell mit 140 Watt USB-C-Leistung und Anzeige des aktuellen Ladezustands.",
+      "attributes": {
+        "capacity_mah": 27000,
+        "max_single_usb_c_output_w": 140,
+        "usb_c_output_ports": 2,
+        "usb_a_output_ports": 1,
+        "weight_g": 570,
+        "wireless_output_w": 0,
+        "integrated_usb_c_cable": false
+      },
+      "offers": [
+        {
+          "id": "PB-011-A1",
+          "seller": "Voltversand",
+          "seller_rating": 4.5,
+          "price_cents": 7490,
+          "shipping_cents": 290,
+          "delivery_workdays": 4,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": true
+          }
+        },
+        {
+          "id": "PB-011-A2",
+          "seller": "Stromregal",
+          "seller_rating": 4.8,
+          "price_cents": 7890,
+          "shipping_cents": 0,
+          "delivery_workdays": 2,
+          "attributes": {
+            "color": "Silber",
+            "extra_usb_c_cable_included": true
+          }
+        },
+        {
+          "id": "PB-011-A3",
+          "seller": "Ladepunkt Direkt",
+          "seller_rating": 4.9,
+          "price_cents": 8390,
+          "shipping_cents": 0,
+          "delivery_workdays": 1,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "PB-012",
+      "name": "Teralume Duo 15",
+      "brand": "Teralume",
+      "description": "Mittelgroße Powerbank mit integriertem USB-C-Kabel und zusätzlicher kabelloser Ladefläche.",
+      "attributes": {
+        "capacity_mah": 15000,
+        "max_single_usb_c_output_w": 30,
+        "usb_c_output_ports": 1,
+        "usb_a_output_ports": 1,
+        "weight_g": 282,
+        "wireless_output_w": 10,
+        "integrated_usb_c_cable": true
+      },
+      "offers": [
+        {
+          "id": "PB-012-A1",
+          "seller": "Techniknest",
+          "seller_rating": 4.6,
+          "price_cents": 2890,
+          "shipping_cents": 0,
+          "delivery_workdays": 4,
+          "attributes": {
+            "color": "Blau",
+            "extra_usb_c_cable_included": false
+          }
+        },
+        {
+          "id": "PB-012-A2",
+          "seller": "Voltversand",
+          "seller_rating": 4.5,
+          "price_cents": 2690,
+          "shipping_cents": 290,
+          "delivery_workdays": 2,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": false
+          }
+        },
+        {
+          "id": "PB-012-A3",
+          "seller": "Ladepunkt Direkt",
+          "seller_rating": 4.9,
+          "price_cents": 3290,
+          "shipping_cents": 0,
+          "delivery_workdays": 1,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": true
+          }
+        }
+      ]
+    }
+  ]
+}

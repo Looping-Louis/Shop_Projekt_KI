@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+
+{% block title %}Seite nicht gefunden{% endblock %}
+
+{% block content %}
+    <div class="page-heading">
+        <h1>Seite nicht gefunden</h1>
+    </div>
+    <a class="back-link" href="{{ url_for('overview') }}"><span aria-hidden="true">←</span> Zur Produktübersicht</a>
+{% endblock %}

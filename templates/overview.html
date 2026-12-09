@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_features.html" import feature_list %}
+
+{% block title %}Produktkatalog{% endblock %}
+
+{% block content %}
+    <div class="page-heading">
+        <h1>Produktkatalog</h1>
+        <p>Produkte ansehen und Händlerangebote inklusive Versand vergleichen.</p>
+    </div>
+
+    {% if catalog.products %}
+        <ul class="product-list" role="list">
+            {% for product in catalog.products.values() %}
+                {% set offer_count = catalog.offers_for(product.id)|length %}
+                {% set cheapest = catalog.cheapest_total_cents(product.id) %}
+                <li class="product-row">
+                    <div class="product-summary">
+                        <h2><a href="{{ url_for('product_detail', product_id=product.id) }}">{{ product.name or 'Keine Angabe' }}</a></h2>
+                        {{ feature_list(product.features, limit=3) }}
+                    </div>
+                    <div class="product-pricing">
+                        {% if offer_count %}
+                            <span class="muted">{{ offer_count }} {{ 'Angebot' if offer_count == 1 else 'Angebote' }}</span>
+                            {% if cheapest is not none %}
+                                <span class="price">ab <strong>{{ cheapest|euro }}</strong> inkl. Versand</span>
+                            {% else %}
+                                <span>Gesamtpreis: <span class="muted">Keine Angabe</span></span>
+                            {% endif %}
+                        {% else %}
+                            <span class="muted">Aktuell keine Angebote</span>
+                        {% endif %}
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <div class="empty-state">
+            <span class="empty-icon" aria-hidden="true"><span></span></span>
+            <p>Noch keine Produkte vorhanden</p>
+        </div>
+    {% endif %}
+{% endblock %}

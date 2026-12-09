@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "_features.html" import feature_list %}
+
+{% block title %}{{ product.name or 'Keine Angabe' }}{% endblock %}
+
+{% block content %}
+    <a class="back-link" href="{{ url_for('overview') }}"><span aria-hidden="true">←</span> Zur Produktübersicht</a>
+
+    <div class="page-heading">
+        <h1>{{ product.name or 'Keine Angabe' }}</h1>
+        <p class="product-description">{{ product.description or 'Keine Angabe' }}</p>
+    </div>
+
+    <section class="section" aria-labelledby="features-heading">
+        <h2 id="features-heading">Produktmerkmale</h2>
+        {{ feature_list(product.features) }}
+    </section>
+
+    <section class="section" aria-labelledby="offers-heading">
+        <h2 id="offers-heading">Angebote vergleichen</h2>
+        {% if offers %}
+            <p class="section-note" id="offers-order">Nach Gesamtpreis aufsteigend sortiert.</p>
+            <div class="table-container">
+                <table class="offers-table" aria-labelledby="offers-heading" aria-describedby="offers-order" role="table">
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th scope="col" role="columnheader">Händler</th>
+                            <th scope="col" role="columnheader">Artikelpreis</th>
+                            <th scope="col" role="columnheader">Versandkosten</th>
+                            <th scope="col" role="columnheader" aria-sort="ascending">Gesamtpreis</th>
+                            <th scope="col" role="columnheader">Lieferzeit</th>
+                            <th scope="col" role="columnheader">Händlerbewertung</th>
+                            <th scope="col" role="columnheader">Angebotsmerkmale</th>
+                        </tr>
+                    </thead>
+                    <tbody role="rowgroup">
+                        {% for offer in offers %}
+                            <tr id="angebot-{{ offer.id }}" role="row">
+                                <td class="merchant" role="cell">
+                                    <span class="mobile-label" aria-hidden="true">Händler</span>
+                                    <strong>{{ offer.merchant or 'Keine Angabe' }}</strong>
+                                </td>
+                                <td role="cell">
+                                    <span class="mobile-label" aria-hidden="true">Artikelpreis</span>
+                                    <span class="price">{{ offer.item_price_cents|euro }}</span>
+                                </td>
+                                <td role="cell">
+                                    <span class="mobile-label" aria-hidden="true">Versandkosten</span>
+                                    <span class="price">{{ offer.shipping_cents|euro }}</span>
+                                </td>
+                                <td class="total" role="cell">
+                                    <span class="mobile-label" aria-hidden="true">Gesamtpreis</span>
+                                    <strong class="price">{{ offer.total_cents|euro }}</strong>
+                                </td>
+                                <td role="cell">
+                                    <span class="mobile-label" aria-hidden="true">Lieferzeit</span>
+                                    <span>{{ offer.delivery_days|delivery }}</span>
+                                </td>
+                                <td role="cell">
+                                    <span class="mobile-label" aria-hidden="true">Händlerbewertung</span>
+                                    <span>{{ offer.merchant_rating|rating }}</span>
+                                </td>
+                                <td role="cell">
+                                    <span class="mobile-label" aria-hidden="true">Angebotsmerkmale</span>
+                                    {{ feature_list(offer.features) }}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="empty-state empty-state-compact">Aktuell keine Angebote</p>
+        {% endif %}
+    </section>
+{% endblock %}

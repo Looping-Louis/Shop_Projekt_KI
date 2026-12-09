@@ -1,0 +1,180 @@
+import json
+import re
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from app import app
+from catalog import load_catalog
+
+
+class ShopTest(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.catalog_path = Path(directory.name) / "catalog.json"
+        config = patch.dict(app.config, {"CATALOG_PATH": self.catalog_path, "TESTING": True})
+        config.start()
+        self.addCleanup(config.stop)
+        self.client = app.test_client()
+
+    def write_catalog(self, products, offers):
+        self.catalog_path.write_text(
+            json.dumps({"products": products, "offers": offers}), encoding="utf-8"
+        )
+
+    def test_empty_catalog(self):
+        self.write_catalog([], [])
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Noch keine Produkte vorhanden", response.get_data(as_text=True))
+        self.assertEqual(self.client.get("/produkte/unbekannt").status_code, 404)
+
+    def test_total_price_determines_order_and_overview(self):
+        self.write_catalog(
+            [
+                {
+                    "id": "produkt-1",
+                    "name": "Testprodukt",
+                    "description": "Gemeinsame Beschreibung",
+                    "features": {
+                        "Farbe": "Blau",
+                        "Material": "Metall",
+                        "Maße": "25 cm",
+                        "Gewicht": "2 kg",
+                    },
+                }
+            ],
+            [
+                {"id": "unbekannt", "product_id": "produkt-1", "item_price_cents": 990},
+                {
+                    "id": "artikel-guenstiger",
+                    "product_id": "produkt-1",
+                    "merchant": "Händler A",
+                    "item_price_cents": 4990,
+                    "shipping_cents": 1000,
+                },
+                {
+                    "id": "gesamt-guenstiger",
+                    "product_id": "produkt-1",
+                    "merchant": "Händler B",
+                    "item_price_cents": 5290,
+                    "shipping_cents": 200,
+                    "delivery_days": [2, 4],
+                    "merchant_rating": 4.7,
+                    "features": {"Ausführung": "Sonderedition"},
+                },
+            ],
+        )
+        overview = self.client.get("/")
+        self.assertEqual(overview.status_code, 200)
+        overview_html = overview.get_data(as_text=True)
+        self.assertIn('href="/produkte/produkt-1"', overview_html)
+        self.assertIn("3 Angebote", overview_html)
+        self.assertNotIn("Gewicht", overview_html)
+
+        detail = self.client.get("/produkte/produkt-1")
+        self.assertEqual(detail.status_code, 200)
+        detail_html = detail.get_data(as_text=True)
+        self.assertIn("Gemeinsame Beschreibung", detail_html)
+        self.assertIn("Gewicht", detail_html)
+        self.assertIn("Zur Produktübersicht", detail_html)
+        self.assertIn("2–4 Werktage", detail_html)
+        self.assertIn("4,7 von 5", detail_html)
+        self.assertIn("Sonderedition", detail_html)
+        rows = re.findall(r'<tr id="angebot-([^"]+)"[^>]*>(.*?)</tr>', detail_html, re.S)
+        self.assertEqual(
+            [offer_id for offer_id, _ in rows],
+            ["gesamt-guenstiger", "artikel-guenstiger", "unbekannt"],
+        )
+        self.assertIn("52,90 €", rows[0][1])
+        self.assertIn("2,00 €", rows[0][1])
+        self.assertIn("54,90 €", rows[0][1])
+        self.assertIn("49,90 €", rows[1][1])
+        self.assertIn("59,90 €", rows[1][1])
+        self.assertRegex(rows[2][1], r"Versandkosten</span>\s*<span[^>]*>Keine Angabe</span>")
+        self.assertRegex(rows[2][1], r"Gesamtpreis</span>\s*<strong[^>]*>Keine Angabe</strong>")
+        overview_text = re.sub(r"<[^>]*>", "", overview_html)
+        self.assertIn("ab 54,90 € inkl. Versand", overview_text)
+
+        catalog = load_catalog(self.catalog_path)
+        self.assertEqual(catalog.cheapest_total_cents("produkt-1"), 5490)
+        self.assertIsNone(catalog.offers_for("produkt-1")[-1].total_cents)
+
+    def test_no_offers_and_no_known_total(self):
+        self.write_catalog(
+            [{"id": "ohne-angebote", "name": "Ohne Angebot"}, {"id": "ohne-versand"}],
+            [{"id": "ohne-versandpreis", "product_id": "ohne-versand", "item_price_cents": 4990}],
+        )
+        overview = self.client.get("/").get_data(as_text=True)
+        self.assertIn("Aktuell keine Angebote", overview)
+        self.assertIn("Gesamtpreis:", overview)
+        self.assertNotIn("inkl. Versand</span>", overview)
+        detail = self.client.get("/produkte/ohne-angebote").get_data(as_text=True)
+        self.assertIn("Aktuell keine Angebote", detail)
+        self.assertIsNone(load_catalog(self.catalog_path).cheapest_total_cents("ohne-versand"))
+
+    def test_nested_catalog_preserves_prices_and_attribute_values(self):
+        data = {
+            "products": [
+                {
+                    "id": "PB-TEST",
+                    "name": "Testprodukt",
+                    "brand": "Testmarke",
+                    "attributes": {"capacity_mah": 5000, "usb_a_output_ports": 0},
+                    "offers": [
+                        {
+                            "id": "PB-TEST-A1",
+                            "seller": "Testhändler",
+                            "price_cents": 1390,
+                            "shipping_cents": 0,
+                            "delivery_workdays": 2,
+                            "seller_rating": 4.8,
+                            "attributes": {"extra_usb_c_cable_included": False},
+                        },
+                        {"id": "PB-TEST-A2", "price_cents": 1090},
+                    ],
+                },
+            ],
+        }
+        self.catalog_path.write_text(json.dumps(data), encoding="utf-8")
+        overview = self.client.get("/").get_data(as_text=True)
+        self.assertIn("2 Angebote", overview)
+        self.assertIn("ab 13,90 € inkl. Versand", re.sub(r"<[^>]*>", "", overview))
+        detail = self.client.get("/produkte/PB-TEST").get_data(as_text=True)
+        for text in ("5.000 mAh", "Testmarke", "Testhändler", "2 Werktage", "4,8 von 5", ">Nein<", ">0<"):
+            self.assertIn(text, detail)
+
+        catalog = load_catalog(self.catalog_path)
+        self.assertEqual(catalog.products["PB-TEST"].features["capacity_mah"], 5000)
+        self.assertEqual(
+            [offer.total_cents for offer in catalog.offers_for("PB-TEST")],
+            [1390, None],
+        )
+
+    def test_ten_products_with_two_to_four_offers(self):
+        products = [{"id": f"produkt-{number}", "name": f"Produkt {number}"} for number in range(10)]
+        offers = [
+            {
+                "id": f"{product['id']}-{offset}",
+                "product_id": product["id"],
+                "item_price_cents": 1000 + offset,
+                "shipping_cents": 0,
+            }
+            for number, product in enumerate(products)
+            for offset in range(2 + number % 3)
+        ]
+        self.write_catalog(products, offers)
+        catalog = load_catalog(self.catalog_path)
+        overview = self.client.get("/").get_data(as_text=True)
+        for number, product in enumerate(products):
+            product_id = product["id"]
+            detail_url = f"/produkte/{product_id}"
+            with self.subTest(product=product_id):
+                self.assertIn(f'href="{detail_url}"', overview)
+                self.assertEqual(len(catalog.offers_for(product_id)), 2 + number % 3)
+                self.assertEqual(catalog.cheapest_total_cents(product_id), 1000)
+                detail = self.client.get(detail_url)
+                self.assertEqual(detail.status_code, 200)
+                self.assertIn("0,00 €", detail.get_data(as_text=True))

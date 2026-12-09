@@ -1,0 +1,394 @@
+:root {
+    color-scheme: light;
+    --background: #f7f9f7;
+    --surface: #fff;
+    --ink: #172620;
+    --muted: #505f58;
+    --line: #dce5df;
+    --accent: #13644b;
+    --accent-soft: #e7f2eb;
+    --gutter: clamp(1rem, 4vw, 2.5rem);
+    --radius: 0.75rem;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--background);
+    color: var(--ink);
+    font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+a {
+    color: var(--accent);
+    text-underline-offset: 0.2em;
+}
+
+a:hover {
+    color: #093e2d;
+}
+
+a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 0.125rem;
+}
+
+.container {
+    width: min(calc(100% - var(--gutter) - var(--gutter)), 70rem);
+    margin-inline: auto;
+}
+
+.site-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+}
+
+.header-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 4rem;
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    color: var(--ink);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.brand-mark {
+    display: grid;
+    place-items: center;
+    position: relative;
+    width: 2rem;
+    height: 2rem;
+    flex-shrink: 0;
+    border-radius: 0.5rem;
+    background: var(--accent);
+    color: white;
+}
+
+.brand-mark::before,
+.brand-mark::after {
+    content: "";
+    border: 1.5px solid currentColor;
+}
+
+.brand-mark::before {
+    width: 0.75rem;
+    height: 0.65rem;
+    margin-top: 0.22rem;
+    border-radius: 0.1rem 0.1rem 0.2rem 0.2rem;
+}
+
+.brand-mark::after {
+    position: absolute;
+    top: 0.37rem;
+    width: 0.35rem;
+    height: 0.35rem;
+    border-bottom: 0;
+    border-radius: 1rem 1rem 0 0;
+}
+
+.nav-link {
+    display: block;
+    padding: 0.4rem 0.75rem;
+    border-radius: 0.4rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.nav-link:hover,
+.nav-link[aria-current="page"] {
+    background: var(--accent-soft);
+}
+
+.main-content {
+    padding-block: clamp(2.5rem, 6vw, 5rem) 4rem;
+}
+
+.page-heading {
+    margin-bottom: 2rem;
+}
+
+h1,
+h2,
+p,
+dl,
+dd {
+    margin: 0;
+}
+
+h1 {
+    font-size: clamp(2rem, 5vw, 3.25rem);
+    line-height: 1.12;
+    letter-spacing: -0.035em;
+    overflow-wrap: anywhere;
+}
+
+.page-heading p {
+    max-width: 44rem;
+    margin-top: 0.75rem;
+    color: var(--muted);
+}
+
+h2 {
+    font-size: 1.2rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.muted {
+    color: var(--muted);
+}
+
+.empty-state {
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+    padding: 3.5rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--muted);
+    text-align: center;
+    font-weight: 600;
+}
+
+.empty-icon {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.75rem;
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.empty-icon span {
+    position: relative;
+    width: 1.2rem;
+    height: 1.4rem;
+    border: 1.5px solid currentColor;
+    border-radius: 0.25rem;
+}
+
+.empty-icon span::before {
+    content: "";
+    position: absolute;
+    top: 0.35rem;
+    left: 0.24rem;
+    right: 0.24rem;
+    height: 1.5px;
+    background: currentColor;
+    box-shadow: 0 0.3rem currentColor;
+}
+
+.empty-state-compact {
+    padding: 1.25rem;
+}
+
+.product-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.product-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.75rem 2rem;
+    align-items: start;
+    padding: 1.2rem clamp(1rem, 3vw, 1.5rem);
+}
+
+.product-row + .product-row {
+    border-top: 1px solid var(--line);
+}
+
+.product-summary h2 {
+    margin-bottom: 0.4rem;
+}
+
+.product-summary a {
+    font-weight: 700;
+}
+
+.product-pricing {
+    display: grid;
+    gap: 0.15rem;
+    justify-items: end;
+}
+
+.price {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.features {
+    display: grid;
+    gap: 0.25rem;
+    overflow-wrap: anywhere;
+}
+
+.feature {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.5rem;
+}
+
+.feature dt {
+    color: var(--muted);
+}
+
+.feature dd {
+    font-weight: 550;
+}
+
+.product-summary .features {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 1.1rem;
+    font-size: 0.9rem;
+}
+
+.back-link {
+    display: inline-flex;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
+    font-weight: 600;
+}
+
+.product-description {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.section + .section {
+    margin-top: 2.25rem;
+}
+
+.section h2 {
+    margin-bottom: 0.55rem;
+}
+
+.section-note {
+    color: var(--muted);
+    font-size: 0.9rem;
+    margin-bottom: 0.85rem;
+}
+
+.table-container {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    overflow: hidden;
+}
+
+.offers-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 0.92rem;
+}
+
+.offers-table th,
+.offers-table td {
+    padding: 0.85rem clamp(0.55rem, 1.25vw, 1rem);
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.offers-table th {
+    background: #edf3ee;
+    font-size: 0.85rem;
+    font-weight: 650;
+}
+
+.offers-table td {
+    border-top: 1px solid var(--line);
+}
+
+.total strong {
+    color: var(--accent);
+}
+
+.offers-table tr:target {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.mobile-label {
+    display: none;
+}
+
+@media (max-width: 56rem) {
+    .table-container {
+        border: 0;
+        background: transparent;
+        overflow: visible;
+    }
+
+    .offers-table,
+    .offers-table tbody {
+        display: block;
+    }
+
+    .offers-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .offers-table tbody tr {
+        display: block;
+        margin-bottom: 0.85rem;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--surface);
+        overflow: hidden;
+    }
+
+    .offers-table td {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 0.6rem;
+        padding: 0.65rem 0.85rem;
+    }
+
+    .offers-table .merchant {
+        border-top: 0;
+        background: #edf3ee;
+    }
+
+    .mobile-label {
+        display: block;
+        color: var(--muted);
+        font-weight: 600;
+    }
+}
+
+@media (max-width: 36rem) {
+    .product-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .product-pricing {
+        justify-items: start;
+    }
+}

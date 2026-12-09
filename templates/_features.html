@@ -1,0 +1,16 @@
+{% macro feature_list(features, limit=none) %}
+    {% if features %}
+        <dl class="features">
+            {% for key, value in features.items() %}
+                {% if limit is none or loop.index <= limit %}
+                    <div class="feature">
+                        <dt>{{ key|feature_label }}</dt>
+                        <dd>{{ value|feature_value(key) }}</dd>
+                    </div>
+                {% endif %}
+            {% endfor %}
+        </dl>
+    {% else %}
+        <span class="muted">Keine Angabe</span>
+    {% endif %}
+{% endmacro %}
