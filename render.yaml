@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: projekt-nano-powerbank-shop
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: python -m pip install -r requirements.txt gunicorn
+    startCommand: gunicorn --bind 0.0.0.0:$PORT app:app
+    healthCheckPath: /
