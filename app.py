@@ -1,10 +1,9 @@
 from flask import Flask, abort, render_template
 
-from catalog import DEFAULT_CATALOG_PATH, FeatureValue, load_catalog
+from catalog import FeatureValue, load_catalog
 
 
 app = Flask(__name__)
-app.config["CATALOG_PATH"] = DEFAULT_CATALOG_PATH
 
 MISSING = "Keine Angabe"
 FEATURE_LABELS = {
@@ -74,13 +73,13 @@ def format_feature_value(value: FeatureValue, key: str) -> str:
 
 @app.get("/")
 def overview():
-    catalog = load_catalog(app.config["CATALOG_PATH"])
+    catalog = load_catalog()
     return render_template("overview.html", catalog=catalog)
 
 
 @app.get("/produkte/<product_id>")
 def product_detail(product_id: str):
-    catalog = load_catalog(app.config["CATALOG_PATH"])
+    catalog = load_catalog()
     product = catalog.products.get(product_id)
     if product is None:
         abort(404)
