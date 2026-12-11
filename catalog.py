@@ -1,12 +1,11 @@
 """Gemeinsamer Katalogzugriff für den Shop und weitere Anwendungen."""
 
-import json
+import os
 import re
 from dataclasses import dataclass
-from pathlib import Path
+from functools import lru_cache
 
 
-DEFAULT_CATALOG_PATH = Path(__file__).resolve().parent / "data" / "catalog.json"
 FeatureValue = str | int | float | bool | None
 
 
@@ -104,10 +103,33 @@ def _normalize_nested_offer(record: dict, product_id: str) -> dict:
     }
 
 
-def load_catalog(path: str | Path = DEFAULT_CATALOG_PATH) -> Catalog:
-    """Liest Produkte und Händlerangebote aus der gemeinsamen JSON-Datei."""
-    with Path(path).open(encoding="utf-8") as file:
-        data = json.load(file)
+@lru_cache(maxsize=1)
+def _get_collection():
+    """Erstellt die MongoDB-Verbindung einmal und verwendet sie wieder."""
+    uri = os.environ.get("MONGODB_URI")
+    if not uri:
+        raise RuntimeError("MONGODB_URI fehlt.")
+
+    from pymongo import MongoClient
+
+    client = MongoClient(uri, serverSelectionTimeoutMS=5000)
+    database = os.environ.get("MONGODB_DATABASE", "Nanopoulus_Projekt")
+    collection = os.environ.get("MONGODB_COLLECTION", "Thema1")
+    return client[database][collection]
+
+
+def load_catalog() -> Catalog:
+    """Liest den aktuellen Katalog aus MongoDB Atlas."""
+    data = _get_collection().find_one(
+        {"products": {"$exists": True}},
+        {"_id": 0},
+    )
+    if data is None:
+        raise ValueError("Kein Katalog-Dokument mit 'products' gefunden.")
+    if not isinstance(data.get("products"), list):
+        raise ValueError("Das Feld 'products' muss eine Liste sein.")
+    if not isinstance(data.get("offers", []), list):
+        raise ValueError("Das Feld 'offers' muss eine Liste sein.")
 
     products: dict[str, Product] = {}
     grouped_offers: dict[str, list[Offer]] = {}

@@ -1,28 +1,39 @@
-import json
 import re
 import unittest
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from app import app
 from catalog import load_catalog
 
+class FakeCollection:
+    def __init__(self, test_case):
+        self.test_case = test_case
+
+    def find_one(self, query, projection):
+        assert query == {"products": {"$exists": True}}
+        assert projection == {"_id": 0}
+        return self.test_case.catalog_document
 
 class ShopTest(unittest.TestCase):
     def setUp(self):
-        directory = TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.catalog_path = Path(directory.name) / "catalog.json"
-        config = patch.dict(app.config, {"CATALOG_PATH": self.catalog_path, "TESTING": True})
-        config.start()
-        self.addCleanup(config.stop)
-        self.client = app.test_client()
+    self.catalog_document = {"products": [], "offers": []}
+    self.collection = FakeCollection(self)
+
+
+    mongo = patch("catalog._get_collection", return_value=self.collection)
+    mongo.start()
+    self.addCleanup(mongo.stop)
+
+
+    config = patch.dict(app.config, {"TESTING": True})
+    config.start()
+    self.addCleanup(config.stop)
+
+
+    self.client = app.test_client()
 
     def write_catalog(self, products, offers):
-        self.catalog_path.write_text(
-            json.dumps({"products": products, "offers": offers}), encoding="utf-8"
-        )
+    self.catalog_document = {"products": products, "offers": offers}
 
     def test_empty_catalog(self):
         self.write_catalog([], [])
@@ -98,7 +109,7 @@ class ShopTest(unittest.TestCase):
         overview_text = re.sub(r"<[^>]*>", "", overview_html)
         self.assertIn("ab 54,90 € inkl. Versand", overview_text)
 
-        catalog = load_catalog(self.catalog_path)
+        catalog = load_catalog()
         self.assertEqual(catalog.cheapest_total_cents("produkt-1"), 5490)
         self.assertIsNone(catalog.offers_for("produkt-1")[-1].total_cents)
 
@@ -113,7 +124,7 @@ class ShopTest(unittest.TestCase):
         self.assertNotIn("inkl. Versand</span>", overview)
         detail = self.client.get("/produkte/ohne-angebote").get_data(as_text=True)
         self.assertIn("Aktuell keine Angebote", detail)
-        self.assertIsNone(load_catalog(self.catalog_path).cheapest_total_cents("ohne-versand"))
+        self.assertIsNone(load_catalog().cheapest_total_cents("ohne-versand"))
 
     def test_nested_catalog_preserves_prices_and_attribute_values(self):
         data = {
@@ -138,7 +149,7 @@ class ShopTest(unittest.TestCase):
                 },
             ],
         }
-        self.catalog_path.write_text(json.dumps(data), encoding="utf-8")
+        self.catalog_document = data
         overview = self.client.get("/").get_data(as_text=True)
         self.assertIn("2 Angebote", overview)
         self.assertIn("ab 13,90 € inkl. Versand", re.sub(r"<[^>]*>", "", overview))
@@ -146,7 +157,7 @@ class ShopTest(unittest.TestCase):
         for text in ("5.000 mAh", "Testmarke", "Testhändler", "2 Werktage", "4,8 von 5", ">Nein<", ">0<"):
             self.assertIn(text, detail)
 
-        catalog = load_catalog(self.catalog_path)
+        catalog = load_catalog()
         self.assertEqual(catalog.products["PB-TEST"].features["capacity_mah"], 5000)
         self.assertEqual(
             [offer.total_cents for offer in catalog.offers_for("PB-TEST")],
@@ -166,7 +177,7 @@ class ShopTest(unittest.TestCase):
             for offset in range(2 + number % 3)
         ]
         self.write_catalog(products, offers)
-        catalog = load_catalog(self.catalog_path)
+        catalog = load_catalog()
         overview = self.client.get("/").get_data(as_text=True)
         for number, product in enumerate(products):
             product_id = product["id"]
