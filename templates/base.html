@@ -13,9 +13,7 @@
                 <span class="brand-mark" aria-hidden="true"></span>
                 Shopping Agent
             </a>
-            <nav aria-label="Hauptnavigation">
-                <a class="nav-link" href="{{ url_for('overview') }}"{% if request.endpoint == 'overview' %} aria-current="page"{% endif %}>Katalog</a>
-            </nav>
+            {% block header_navigation %}{% endblock %}
         </div>
     </header>
     <main class="container main-content">

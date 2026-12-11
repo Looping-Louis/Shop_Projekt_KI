@@ -6,5 +6,8 @@
     <div class="page-heading">
         <h1>Seite nicht gefunden</h1>
     </div>
-    <a class="back-link" href="{{ url_for('overview') }}"><span aria-hidden="true">←</span> Zur Produktübersicht</a>
+    <a class="back-link" href="{{ url_for('overview') }}">
+        <span aria-hidden="true">←</span>
+        <span class="back-link-label">Zur Produktübersicht</span>
+    </a>
 {% endblock %}
