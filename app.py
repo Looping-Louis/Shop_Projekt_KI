@@ -53,6 +53,13 @@ def format_rating(rating: float | None) -> str:
     return f"{score} von 5"
 
 
+@app.template_filter("availability")
+def format_availability(in_stock: bool | None) -> str:
+    if in_stock is None:
+        return MISSING
+    return "Lieferbar" if in_stock else "Ausverkauft"
+
+
 @app.template_filter("feature_label")
 def feature_label(key: str) -> str:
     return FEATURE_LABELS.get(key, key.replace("_", " "))
