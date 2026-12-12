@@ -36,6 +36,13 @@ def _availability(offer: Offer) -> str:
     return {True: "in_stock", False: "out_of_stock"}.get(offer.in_stock, "unknown")
 
 
+def _delivery_fields(offer: Offer) -> dict:
+    # In beiden Varianten gleich: Lieferzeit in Werktagen als Spanne (in den Daten meist min = max).
+    days = offer.delivery_days
+    return {"delivery_days_min": days[0] if days else None,
+            "delivery_days_max": days[1] if days else None}
+
+
 def _get_product(catalog: Catalog, product_id: str) -> Product:
     product = catalog.products.get(product_id.strip())
     if product is None:
@@ -103,11 +110,11 @@ def get_product_details(catalog: Catalog, product_id: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Variante A: Angebote "roh" (wie vom Händler angegeben)
+# Variante A: Angebote "roh" (Artikelpreis und Versand getrennt)
 # ---------------------------------------------------------------------------
 
 def get_offers_minimal(catalog: Catalog, product_id: str) -> dict:
-    """Angebote ohne Gesamtpreis, Lieferzeit als Händler-Freitext, nach offer_id sortiert.
+    """Angebote ohne Gesamtpreis und ohne Filter, nach offer_id sortiert.
 
     Die Sortierung nach offer_id ist Absicht: Eine Sortierung nach Gesamtpreis wäre selbst
     schon eine vorberechnete Hilfe und würde den Unterschied zu Variante B verwischen.
@@ -122,7 +129,7 @@ def get_offers_minimal(catalog: Catalog, product_id: str) -> dict:
                 "seller": offer.merchant,
                 "price_eur": _euro(offer.item_price_cents),
                 "shipping_eur": _euro(offer.shipping_cents),
-                "delivery_time": offer.delivery_text,
+                **_delivery_fields(offer),
                 "seller_rating": offer.merchant_rating,
                 "availability": _availability(offer),
                 "attributes": offer.features,
@@ -133,7 +140,7 @@ def get_offers_minimal(catalog: Catalog, product_id: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Variante B: Angebote aufbereitet (Gesamtpreis, Tage, Filter)
+# Variante B: Angebote aufbereitet (Gesamtpreis, Filter)
 # ---------------------------------------------------------------------------
 
 def get_offers_rich(
@@ -143,7 +150,7 @@ def get_offers_rich(
     max_delivery_days: int | None = None,
     in_stock_only: bool = False,
 ) -> dict:
-    """Angebote mit Gesamtpreis inkl. Versand, Lieferzeit in Tagen, optional gefiltert."""
+    """Angebote mit Gesamtpreis inkl. Versand, nach Gesamtpreis sortiert, optional gefiltert."""
     if max_total_price_eur is not None and max_total_price_eur <= 0:
         raise ShopToolError("invalid_argument", parameter="max_total_price_eur",
                             reason="muss größer als 0 sein")
@@ -187,8 +194,7 @@ def get_offers_rich(
                 "price_eur": _euro(offer.item_price_cents),
                 "shipping_eur": _euro(offer.shipping_cents),
                 "total_price_eur": _euro(offer.total_cents),
-                "delivery_days_min": offer.delivery_days[0] if offer.delivery_days else None,
-                "delivery_days_max": offer.delivery_days[1] if offer.delivery_days else None,
+                **_delivery_fields(offer),
                 "seller_rating": offer.merchant_rating,
                 "availability": _availability(offer),
                 "attributes": offer.features,
