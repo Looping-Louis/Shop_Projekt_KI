@@ -49,6 +49,7 @@ class Offer:
 class Catalog:
     products: dict[str, Product]
     _offers_by_product: dict[str, tuple[Offer, ...]]
+    category: str | None = None
 
     def offers_for(self, product_id: str) -> tuple[Offer, ...]:
         """Liefert Angebote nach Gesamtpreis, unbekannte Preise zuletzt."""
@@ -262,4 +263,5 @@ def load_catalog() -> Catalog:
             product_id: tuple(sorted(offers, key=_offer_sort_key))
             for product_id, offers in grouped_offers.items()
         },
+        category=data.get("category"),
     )
