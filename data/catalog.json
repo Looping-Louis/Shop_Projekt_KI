@@ -6,10 +6,11 @@
   "field_notes": {
     "price_cents": "Artikelpreis in Eurocent, ohne Versand.",
     "shipping_cents": "Versandkosten für ein Stück in Eurocent. 0 bedeutet versandkostenfrei.",
-    "delivery_workdays": "Lieferzeit ab Bestellung in Werktagen.",
     "usb_c_output_ports": "Anzahl der USB-C-Ausgangsbuchsen. Ein festes Kabel zählt separat.",
     "wireless_output_w": "Maximale kabellose Ausgangsleistung. 0 bedeutet, dass nur Laden per Kabel möglich ist.",
-    "extra_usb_c_cable_included": "Ein zusätzliches, abnehmbares USB-C-Kabel liegt diesem Angebot bei."
+    "extra_usb_c_cable_included": "Ein zusätzliches, abnehmbares USB-C-Kabel liegt diesem Angebot bei.",
+    "delivery_time": "Lieferzeit als Freitext des Händlers, z. B. '3 Werktage', '2-3 Tage' oder '48h'.",
+    "availability": "in_stock = lieferbar, out_of_stock = ausverkauft."
   },
   "products": [
     {
@@ -33,11 +34,12 @@
           "seller_rating": 4.2,
           "price_cents": 1090,
           "shipping_cents": 490,
-          "delivery_workdays": 4,
+          "delivery_time": "4 Werktage",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": false
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-001-A2",
@@ -45,11 +47,12 @@
           "seller_rating": 4.8,
           "price_cents": 1390,
           "shipping_cents": 0,
-          "delivery_workdays": 2,
+          "delivery_time": "2 Tage",
           "attributes": {
             "color": "Blau",
             "extra_usb_c_cable_included": true
-          }
+          },
+          "availability": "in_stock"
         }
       ]
     },
@@ -74,11 +77,12 @@
           "seller_rating": 4.2,
           "price_cents": 1590,
           "shipping_cents": 690,
-          "delivery_workdays": 5,
+          "delivery_time": "5 Werktage",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": false
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-002-A2",
@@ -86,11 +90,12 @@
           "seller_rating": 4.8,
           "price_cents": 1990,
           "shipping_cents": 0,
-          "delivery_workdays": 3,
+          "delivery_time": "72h",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": true
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-002-A3",
@@ -98,11 +103,12 @@
           "seller_rating": 4.9,
           "price_cents": 2090,
           "shipping_cents": 190,
-          "delivery_workdays": 1,
+          "delivery_time": "24h",
           "attributes": {
             "color": "Weiß",
             "extra_usb_c_cable_included": true
-          }
+          },
+          "availability": "out_of_stock"
         }
       ]
     },
@@ -127,11 +133,12 @@
           "seller_rating": 4.5,
           "price_cents": 2390,
           "shipping_cents": 290,
-          "delivery_workdays": 3,
+          "delivery_time": "3 Werktage",
           "attributes": {
             "color": "Blau",
             "extra_usb_c_cable_included": false
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-003-A2",
@@ -139,11 +146,12 @@
           "seller_rating": 4.8,
           "price_cents": 2690,
           "shipping_cents": 0,
-          "delivery_workdays": 2,
+          "delivery_time": "48h",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": false
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-003-A3",
@@ -151,11 +159,12 @@
           "seller_rating": 4.9,
           "price_cents": 2890,
           "shipping_cents": 0,
-          "delivery_workdays": 1,
+          "delivery_time": "1 Werktag",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": true
-          }
+          },
+          "availability": "in_stock"
         }
       ]
     },
@@ -180,11 +189,12 @@
           "seller_rating": 4.6,
           "price_cents": 1690,
           "shipping_cents": 390,
-          "delivery_workdays": 3,
+          "delivery_time": "72h",
           "attributes": {
             "color": "Weiß",
             "extra_usb_c_cable_included": false
-          }
+          },
+          "availability": "out_of_stock"
         },
         {
           "id": "PB-004-A2",
@@ -192,11 +202,12 @@
           "seller_rating": 4.5,
           "price_cents": 1890,
           "shipping_cents": 190,
-          "delivery_workdays": 2,
+          "delivery_time": "48h",
           "attributes": {
             "color": "Blau",
             "extra_usb_c_cable_included": true
-          }
+          },
+          "availability": "out_of_stock"
         },
         {
           "id": "PB-004-A3",
@@ -204,11 +215,12 @@
           "seller_rating": 4.9,
           "price_cents": 2290,
           "shipping_cents": 0,
-          "delivery_workdays": 1,
+          "delivery_time": "24h",
           "attributes": {
             "color": "Weiß",
             "extra_usb_c_cable_included": true
-          }
+          },
+          "availability": "out_of_stock"
         }
       ]
     },
@@ -233,11 +245,12 @@
           "seller_rating": 4.2,
           "price_cents": 2990,
           "shipping_cents": 490,
-          "delivery_workdays": 4,
+          "delivery_time": "4 Tage",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": false
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-005-A2",
@@ -245,11 +258,12 @@
           "seller_rating": 4.6,
           "price_cents": 3290,
           "shipping_cents": 0,
-          "delivery_workdays": 3,
+          "delivery_time": "72h",
           "attributes": {
             "color": "Weiß",
             "extra_usb_c_cable_included": true
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-005-A3",
@@ -257,10 +271,24 @@
           "seller_rating": 4.9,
           "price_cents": 3490,
           "shipping_cents": 190,
-          "delivery_workdays": 1,
+          "delivery_time": "24h",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": true
+          },
+          "availability": "in_stock"
+        },
+        {
+          "id": "PB-005-A4",
+          "seller": "Akkuwabe",
+          "seller_rating": 3.9,
+          "price_cents": 2490,
+          "shipping_cents": 1290,
+          "delivery_time": "5-7 Tage",
+          "availability": "in_stock",
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": false
           }
         }
       ]
@@ -286,11 +314,12 @@
           "seller_rating": 4.8,
           "price_cents": 2390,
           "shipping_cents": 0,
-          "delivery_workdays": 3,
+          "delivery_time": "72h",
           "attributes": {
             "color": "Silber",
             "extra_usb_c_cable_included": false
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-006-A2",
@@ -298,11 +327,12 @@
           "seller_rating": 4.5,
           "price_cents": 2090,
           "shipping_cents": 390,
-          "delivery_workdays": 4,
+          "delivery_time": "4 Tage",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": false
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-006-A3",
@@ -310,11 +340,12 @@
           "seller_rating": 4.9,
           "price_cents": 2690,
           "shipping_cents": 0,
-          "delivery_workdays": 1,
+          "delivery_time": "24h",
           "attributes": {
             "color": "Silber",
             "extra_usb_c_cable_included": true
-          }
+          },
+          "availability": "in_stock"
         }
       ]
     },
@@ -339,11 +370,12 @@
           "seller_rating": 4.2,
           "price_cents": 2490,
           "shipping_cents": 590,
-          "delivery_workdays": 5,
+          "delivery_time": "5 Tage",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": false
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-007-A2",
@@ -351,11 +383,12 @@
           "seller_rating": 4.6,
           "price_cents": 2890,
           "shipping_cents": 0,
-          "delivery_workdays": 3,
+          "delivery_time": "3 Werktage",
           "attributes": {
             "color": "Blau",
             "extra_usb_c_cable_included": true
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-007-A3",
@@ -363,11 +396,12 @@
           "seller_rating": 4.5,
           "price_cents": 2790,
           "shipping_cents": 190,
-          "delivery_workdays": 2,
+          "delivery_time": "2-3 Tage",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": true
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-007-A4",
@@ -375,11 +409,12 @@
           "seller_rating": 4.9,
           "price_cents": 3190,
           "shipping_cents": 0,
-          "delivery_workdays": 1,
+          "delivery_time": "1 Werktag",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": true
-          }
+          },
+          "availability": "in_stock"
         }
       ]
     },
@@ -404,11 +439,12 @@
           "seller_rating": 4.2,
           "price_cents": 3890,
           "shipping_cents": 690,
-          "delivery_workdays": 5,
+          "delivery_time": "5 Werktage",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": false
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-008-A2",
@@ -416,11 +452,12 @@
           "seller_rating": 4.8,
           "price_cents": 4290,
           "shipping_cents": 0,
-          "delivery_workdays": 3,
+          "delivery_time": "3 Werktage",
           "attributes": {
             "color": "Blau",
             "extra_usb_c_cable_included": false
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-008-A3",
@@ -428,10 +465,24 @@
           "seller_rating": 4.9,
           "price_cents": 4590,
           "shipping_cents": 0,
-          "delivery_workdays": 1,
+          "delivery_time": "1 Werktag",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": true
+          },
+          "availability": "in_stock"
+        },
+        {
+          "id": "PB-008-A4",
+          "seller": "Akkuwabe",
+          "seller_rating": 3.9,
+          "price_cents": 3490,
+          "shipping_cents": 1490,
+          "delivery_time": "6 Werktage",
+          "availability": "in_stock",
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": false
           }
         }
       ]
@@ -457,11 +508,12 @@
           "seller_rating": 4.6,
           "price_cents": 3790,
           "shipping_cents": 0,
-          "delivery_workdays": 4,
+          "delivery_time": "4 Tage",
           "attributes": {
             "color": "Silber",
             "extra_usb_c_cable_included": false
-          }
+          },
+          "availability": "out_of_stock"
         },
         {
           "id": "PB-009-A2",
@@ -469,11 +521,12 @@
           "seller_rating": 4.5,
           "price_cents": 3690,
           "shipping_cents": 290,
-          "delivery_workdays": 2,
+          "delivery_time": "2 Werktage",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": true
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-009-A3",
@@ -481,11 +534,12 @@
           "seller_rating": 4.9,
           "price_cents": 4190,
           "shipping_cents": 0,
-          "delivery_workdays": 1,
+          "delivery_time": "1 Tag",
           "attributes": {
             "color": "Silber",
             "extra_usb_c_cable_included": true
-          }
+          },
+          "availability": "in_stock"
         }
       ]
     },
@@ -510,11 +564,12 @@
           "seller_rating": 4.2,
           "price_cents": 5490,
           "shipping_cents": 590,
-          "delivery_workdays": 5,
+          "delivery_time": "5 Werktage",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": false
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-010-A2",
@@ -522,11 +577,12 @@
           "seller_rating": 4.8,
           "price_cents": 5890,
           "shipping_cents": 0,
-          "delivery_workdays": 3,
+          "delivery_time": "72h",
           "attributes": {
             "color": "Silber",
             "extra_usb_c_cable_included": true
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-010-A3",
@@ -534,11 +590,12 @@
           "seller_rating": 4.9,
           "price_cents": 6290,
           "shipping_cents": 0,
-          "delivery_workdays": 1,
+          "delivery_time": "1 Tag",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": true
-          }
+          },
+          "availability": "in_stock"
         }
       ]
     },
@@ -563,11 +620,12 @@
           "seller_rating": 4.5,
           "price_cents": 7490,
           "shipping_cents": 290,
-          "delivery_workdays": 4,
+          "delivery_time": "3-5 Werktage",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": true
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-011-A2",
@@ -575,11 +633,12 @@
           "seller_rating": 4.8,
           "price_cents": 7890,
           "shipping_cents": 0,
-          "delivery_workdays": 2,
+          "delivery_time": "48h",
           "attributes": {
             "color": "Silber",
             "extra_usb_c_cable_included": true
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-011-A3",
@@ -587,11 +646,12 @@
           "seller_rating": 4.9,
           "price_cents": 8390,
           "shipping_cents": 0,
-          "delivery_workdays": 1,
+          "delivery_time": "1 Tag",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": true
-          }
+          },
+          "availability": "in_stock"
         }
       ]
     },
@@ -616,11 +676,12 @@
           "seller_rating": 4.6,
           "price_cents": 2890,
           "shipping_cents": 0,
-          "delivery_workdays": 4,
+          "delivery_time": "4 Werktage",
           "attributes": {
             "color": "Blau",
             "extra_usb_c_cable_included": false
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-012-A2",
@@ -628,11 +689,12 @@
           "seller_rating": 4.5,
           "price_cents": 2690,
           "shipping_cents": 290,
-          "delivery_workdays": 2,
+          "delivery_time": "2 Tage",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": false
-          }
+          },
+          "availability": "in_stock"
         },
         {
           "id": "PB-012-A3",
@@ -640,13 +702,30 @@
           "seller_rating": 4.9,
           "price_cents": 3290,
           "shipping_cents": 0,
-          "delivery_workdays": 1,
+          "delivery_time": "1 Tag",
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": true
-          }
+          },
+          "availability": "in_stock"
         }
       ]
+    },
+    {
+      "id": "PB-013",
+      "name": "Nuvora Magnet 10 Pro",
+      "brand": "Nuvora",
+      "description": "Magnetische Powerbank mit kabellosem Laden und stärkerem USB-C-Ausgang.",
+      "attributes": {
+        "capacity_mah": 10000,
+        "max_single_usb_c_output_w": 30,
+        "usb_c_output_ports": 1,
+        "usb_a_output_ports": 0,
+        "weight_g": 231,
+        "wireless_output_w": 15,
+        "integrated_usb_c_cable": false
+      },
+      "offers": []
     }
   ]
 }
