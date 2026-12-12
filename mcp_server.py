@@ -12,6 +12,7 @@ docs/mcp_varianten.md tabellarisch beschrieben.
 Bewusst gleich in beiden Varianten (damit Unterschiede im Agentenerfolg nicht daher kommen):
 - Servername, Toolnamen und Tool-Zuschnitt (3 Tools),
 - Suche und Produktdetails (gleiche Ausgabe),
+- Lieferzeit (delivery_days_min/_max in Werktagen) und Verfügbarkeit in den Angeboten,
 - Tool-Annotationen (read_only) und das Verhalten bei technischen Fehlern.
 """
 
@@ -151,7 +152,7 @@ def register_variant_b(server: MCPServer) -> None:
 
         Wichtig für Preisvergleiche: Vergleiche total_price_eur (= price_eur + shipping_eur), nicht
         nur price_eur. Ein niedriger Artikelpreis kann durch hohe Versandkosten teurer sein.
-        Lieferzeit ist einheitlich in Werktagen angegeben (delivery_days_min bis delivery_days_max).
+        Lieferzeit in Werktagen: delivery_days_min bis delivery_days_max.
         seller_rating reicht von 0 bis 5. Angebote mit availability 'out_of_stock' sind ausverkauft
         und können nicht gekauft werden. Eine leere Angebotsliste ist möglich; dann steht der
         Grund in 'note'.

@@ -16,7 +16,7 @@ Kurze Einträge zu Entscheidungen, Alternativen und Überraschungen. Stand: 12.1
 
 - Flask-Shop mit `catalog.py` als gemeinsamer Datenschicht. Das Modul war schon dafür gedacht, dass der „spätere MCP-Server“ `load_catalog()` importiert.
 - Seit dem letzten Merge las `catalog.py` **nur noch aus MongoDB Atlas**. Ohne `MONGODB_URI` lief nichts, die README beschrieb aber noch die JSON-Datei.
-- `data/catalog.json` enthielt 12 synthetische Powerbanks mit je 2–4 Angeboten. Es fehlten Verfügbarkeit, uneinheitliche Lieferzeiten, ein Produkt ohne Angebot und ausverkaufte Angebote.
+- `data/catalog.json` enthielt 12 synthetische Powerbanks mit je 2–4 Angeboten. Ein Feld für die Verfügbarkeit fehlte.
 - `tests/test_shop.py` war nach dem Mongo-Umbau falsch eingerückt und lief gar nicht. Ich habe das in einem eigenen Commit repariert, ohne Inhalt zu ändern.
 
 ## Entscheidungen
@@ -26,20 +26,23 @@ Kurze Einträge zu Entscheidungen, Alternativen und Überraschungen. Stand: 12.1
 **Eine Datenquelle.** Alternativen: (a) MCP-Server liest nur Mongo. Dann ist ohne Zugangsdaten weder Entwicklung noch ein Test möglich. (b) MCP-Server liest eine eigene JSON-Datei. Dann gibt es zwei Quellen, und Widersprüche sind möglich. Gewählt: `catalog.py` bleibt die eine Datenschicht für Website und Server. `CATALOG_SOURCE=mongodb|json` wählt nur, woher sie liest. Standard ist `mongodb`, damit sich für Render und die bestehenden Tests nichts ändert. Die Quelle wird explizit gesetzt und nicht automatisch erkannt, damit nicht unbemerkt aus der falschen Quelle gelesen wird. Der Server schreibt die gewählte Quelle beim Start ins Log.
 
 **Datenmodell.**
-- Die Lieferzeit ist jetzt Freitext des Händlers (`delivery_time`: „48h“, „2-3 Tage“), statt der bisherigen ganzen Zahl. Nur so lässt sich der Fallstrick „uneinheitliche Angaben“ abbilden. `catalog.py` normalisiert den Text zu (min, max) Werktagen. Der alte Feldname `delivery_workdays` wird weiter gelesen.
-- `availability` ist `in_stock` oder `out_of_stock`, als String statt Boolean, damit es in der Tool-Ausgabe selbsterklärend ist.
+- Die Lieferzeit bleibt wie im Teamstand eine ganze Zahl an Werktagen (`delivery_workdays`). Die Tools geben sie als `delivery_days_min`/`delivery_days_max` aus, weil `catalog.py` intern schon mit einer Spanne arbeitet (das ältere Format `delivery_days: [2, 4]` wird weiter gelesen).
+- `availability` ist `in_stock` oder `out_of_stock`, als String statt Boolean, damit es in der Tool-Ausgabe selbsterklärend ist. Das ist die einzige Ergänzung an den Daten. Alle Angebote sind `in_stock`.
 - Der **Gesamtpreis wird nicht gespeichert**. `catalog.py` berechnet ihn bei Bedarf, und nur Variante B gibt ihn aus. Stünde er in den Rohdaten, wäre „A ohne Gesamtpreis“ nur noch eine Frage des Ausblendens. Außerdem könnte er von Preis und Versand abweichen.
 - Beträge liegen in den Rohdaten als Cent-Ganzzahlen vor (bestehende Konvention, keine Rundungsfehler). Die Tools geben Euro mit zwei Nachkommastellen aus, weil Sprachmodelle damit natürlicher umgehen.
-- Ergänzt werden die Daten mit `scripts/extend_catalog.py`: fester Seed, idempotent, alle Fallstricke explizit aufgelistet statt zufällig, damit der Testsatz sie gezielt ansprechen kann (siehe [fallstricke.md](fallstricke.md)). Die vorhandenen Produkte und Preise des Teams bleiben erhalten.
-- „Produkt ohne passendes Angebot“ habe ich doppelt umgesetzt: PB-013 hat gar keine Angebote, PB-004 hat nur ausverkaufte.
 - Die Website zeigt jetzt auch die Verfügbarkeit, und „ab … inkl. Versand“ zählt nur lieferbare Angebote. Sonst würden Website und MCP-Server sich widersprechen.
+
+**Keine zusätzlichen Fallstricke (Entscheidung 12.12.2026).** Zuerst hatte ich per Skript mit festem Seed weitere Fallstricke in die Daten eingebaut: Lieferzeit als uneinheitlicher Freitext („48h“, „2-3 Tage“), ein Angebot mit sehr hohem Versand, ein Produkt ohne Angebote und ausverkaufte Angebote. Das haben wir wieder entfernt. Die Daten bleiben beim Teamstand, und die Lieferzeit wird nicht als Freitext behandelt. Folgen:
+- Die Originaldaten enthalten weiterhin zwei Arten von Stolperstellen, nämlich „niedrigster Artikelpreis ≠ günstigster Gesamtpreis“ bei 9 von 12 Produkten und ähnlich klingende Modelle ([fallstricke.md](fallstricke.md)).
+- Der Variantenunterschied „Lieferzeit als Freitext vs. einheitlich in Tagen“ entfällt. A und B unterscheiden sich jetzt in vier statt fünf Punkten, die Lieferzeit ist in beiden gleich.
+- Server und Website können ausverkaufte Angebote und Produkte ohne Angebote trotzdem verarbeiten. Getestet wird das mit einem kleinen synthetischen Testkatalog, nicht mit den echten Daten.
 
 **Tool-Zuschnitt (3 Tools).** `search_products` → `get_product_details` → `get_offers` entspricht dem natürlichen Ablauf „finden → verstehen → vergleichen“. Jedes Tool beantwortet genau eine Frage.
 - `category`-Parameter weggelassen: Es gibt nur eine Kategorie, der Parameter wäre nur Rauschen. Die Kategorie steht in den Produktdetails.
 - `compare_offers` weggelassen: Es liefert keine Information, die `get_offers` nicht schon hat. Bei Bedarf ruft der Agent `get_offers` mehrmals auf. Weniger Tools bedeutet auch weniger Unterschiede, die man auswerten muss.
 - Die Suche ist bewusst einfach: Jedes Suchwort, das im Text vorkommt, gibt einen Punkt (Oder-Suche mit Ranking). Eine Und-Suche hätte bei natürlichsprachigen Anfragen zu oft 0 Treffer geliefert. Nachteil: Bei kurzen Zahlen wie „10“ kommen viele schwache Treffer mit.
 
-**Variantenunterschiede.** Details und Hypothesen in [mcp_varianten.md](mcp_varianten.md). Kernentscheidung: In beiden Varianten dieselben Tool-Namen und derselbe Zuschnitt, abweichend von „A: wenige/grobe Tools“. Begründung: Sonst käme ein sechster Unterschied hinzu, und man könnte noch schlechter sagen, woran ein Unterschied liegt. Variante A sortiert Angebote nach `offer_id` und nicht nach Gesamtpreis, weil schon die Sortierung eine vorberechnete Hilfe wäre. Die Varianten sind zwei kleine Registrierungsfunktionen über derselben Fachlogik und kein Code-Duplikat. So sieht man die Unterschiede in [mcp_server.py](../mcp_server.py) direkt nebeneinander.
+**Variantenunterschiede.** Details und Hypothesen in [mcp_varianten.md](mcp_varianten.md). Kernentscheidung: In beiden Varianten dieselben Tool-Namen und derselbe Zuschnitt, abweichend von „A: wenige/grobe Tools“. Begründung: Sonst käme ein weiterer Unterschied hinzu, und man könnte noch schlechter sagen, woran ein Unterschied liegt. Variante A sortiert Angebote nach `offer_id` und nicht nach Gesamtpreis, weil schon die Sortierung eine vorberechnete Hilfe wäre. Die Varianten sind zwei kleine Registrierungsfunktionen über derselben Fachlogik und kein Code-Duplikat. So sieht man die Unterschiede in [mcp_server.py](../mcp_server.py) direkt nebeneinander.
 
 **Fehlerbehandlung.** Fachliche Fehler (unbekannte ID, ungültiger Wert) werfen in `mcp_tools.py` einen `ShopToolError`. Der Server macht daraus je nach Variante eine knappe oder eine ausführliche `ToolError`-Meldung. Das SDK schickt sie als normales Tool-Ergebnis mit `is_error=True`, ohne Stacktrace. Technische Fehler (Katalog nicht ladbar) ergeben in beiden Varianten dieselbe Meldung, die Details landen im Server-Log auf stderr.
 
@@ -58,7 +61,7 @@ Kurze Einträge zu Entscheidungen, Alternativen und Überraschungen. Stand: 12.1
 
 ## Wie geprüft
 
-- 37 Tests (`python -m unittest discover -s tests`): bestehende Shop-Tests sowie beide Varianten über den echten In-Memory-Client des SDK (Treffer, keine Treffer, unbekannte ID, Gesamtpreis, Filter, Hinweise, nur lesend, Datenanforderungen).
+- 40 Tests (`python -m unittest discover -s tests`): bestehende Shop-Tests sowie beide Varianten über den echten In-Memory-Client des SDK (Treffer, keine Treffer, unbekannte ID, Gesamtpreis, Filter, Hinweise, ausverkauft und ohne Angebote mit synthetischem Testkatalog, nur lesend, Datenanforderungen).
 - Manuell über stdio als Unterprozess mit `scripts/try_mcp_client.py` (beide Varianten) und über `--transport http` mit einem URL-Client.
 - Den MCP Inspector habe ich nicht selbst bedient (er braucht Node/npx und eine Browser-Oberfläche). Der Aufruf steht in der README.
 - MongoDB als Quelle konnte ich nicht gegen Atlas testen, weil ich keine Zugangsdaten habe. Der Mongo-Pfad ist unverändert und durch die bestehenden Shop-Tests (Fake-Collection) abgedeckt.

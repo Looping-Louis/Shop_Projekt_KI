@@ -1,24 +1,49 @@
-"""Tests für den MCP-Server (beide Varianten) und die Lieferzeit-Normalisierung.
+"""Tests für den MCP-Server (beide Varianten).
 
 Die Tests sprechen den Server über den In-Memory-Client des MCP-SDK an, also genauso
 wie ein Agent: Tool-Liste, Parameterschema, JSON-Ausgabe und Fehlermeldungen.
-Datenbasis ist die echte data/catalog.json (CATALOG_SOURCE=json); die erwarteten
-Werte stammen aus docs/fallstricke.md.
+Datenbasis ist die echte data/catalog.json (CATALOG_SOURCE=json). Fälle, die es dort
+nicht gibt (ausverkauft, keine Angebote), prüfen die Tests mit einem kleinen
+synthetischen Katalog in einer temporären Datei.
 """
 
 import hashlib
 import json
 import logging
 import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from mcp import Client
 
-from catalog import DEFAULT_CATALOG_PATH, load_catalog, parse_delivery_text
+from catalog import DEFAULT_CATALOG_PATH, load_catalog
 from mcp_server import build_server
 
 TOOL_NAMES = {"search_products", "get_product_details", "get_offers"}
+
+
+def _offer(offer_id, price, shipping, days, availability="in_stock"):
+    return {"id": offer_id, "seller": "Testhändler", "seller_rating": 4.0, "price_cents": price,
+            "shipping_cents": shipping, "delivery_workdays": days, "availability": availability}
+
+
+# Nur für Tests: Sonderfälle, die im echten Katalog bewusst nicht vorkommen.
+SYNTHETIC_CATALOG = {
+    "category": "Testkategorie",
+    "products": [
+        {"id": "T-1", "name": "Teil gemischt", "offers": [
+            _offer("T-1-A1", 1000, 0, 2, "out_of_stock"),  # günstigstes, aber ausverkauft
+            _offer("T-1-A2", 1100, 100, 3),
+        ]},
+        {"id": "T-2", "name": "Ohne Angebote", "offers": []},
+        {"id": "T-3", "name": "Alles ausverkauft", "offers": [
+            _offer("T-3-A1", 1000, 0, 1, "out_of_stock"),
+            _offer("T-3-A2", 1200, 0, 1, "out_of_stock"),
+        ]},
+    ],
+}
 
 
 class McpTestCase(unittest.IsolatedAsyncioTestCase):
@@ -31,6 +56,15 @@ class McpTestCase(unittest.IsolatedAsyncioTestCase):
         # Server-Logs (z. B. der absichtlich provozierte Ladefehler) nicht in der Testausgabe zeigen.
         logging.disable(logging.CRITICAL)
         self.addCleanup(logging.disable, logging.NOTSET)
+
+    def use_synthetic_catalog(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        path = Path(directory.name) / "catalog.json"
+        path.write_text(json.dumps(SYNTHETIC_CATALOG), encoding="utf-8")
+        env = patch.dict(os.environ, {"CATALOG_PATH": str(path)})
+        env.start()
+        self.addCleanup(env.stop)
 
     async def call(self, name: str, **arguments):
         async with Client(build_server(self.variant)) as client:
@@ -74,7 +108,7 @@ class SharedBehaviour:
 
     async def test_empty_query_lists_all_products(self):
         result = await self.call_ok("search_products", query="", max_results=50)
-        self.assertEqual(result["result_count"], 13)
+        self.assertEqual(result["result_count"], 12)
 
     async def test_invalid_max_results(self):
         await self.call_error("search_products", query="Nuvora", max_results=0)
@@ -83,6 +117,7 @@ class SharedBehaviour:
         result = await self.call_ok("get_product_details", product_id="PB-003")
         self.assertEqual(result["name"], "PicoPort Mini 10 Plus")
         self.assertEqual(result["brand"], "PicoPort")
+        self.assertEqual(result["category"], "Powerbanks")
         self.assertEqual(result["attributes"]["usb_c_output_ports"], 2)
         self.assertNotIn("brand", result["attributes"])
 
@@ -91,9 +126,23 @@ class SharedBehaviour:
             with self.subTest(tool=tool):
                 await self.call_error(tool, product_id="PB-999")
 
+    async def test_delivery_and_availability_fields(self):
+        result = await self.call_ok("get_offers", product_id="PB-002")
+        offer = next(o for o in result["offers"] if o["offer_id"] == "PB-002-A3")
+        self.assertEqual((offer["delivery_days_min"], offer["delivery_days_max"]), (1, 1))
+        self.assertEqual(offer["availability"], "in_stock")
+        self.assertEqual(offer["seller_rating"], 4.9)
+
     async def test_product_without_offers(self):
-        result = await self.call_ok("get_offers", product_id="PB-013")
+        self.use_synthetic_catalog()
+        result = await self.call_ok("get_offers", product_id="T-2")
         self.assertEqual(result["offers"], [])
+
+    async def test_sold_out_is_visible(self):
+        self.use_synthetic_catalog()
+        result = await self.call_ok("get_offers", product_id="T-1")
+        availability = {o["offer_id"]: o["availability"] for o in result["offers"]}
+        self.assertEqual(availability, {"T-1-A1": "out_of_stock", "T-1-A2": "in_stock"})
 
     async def test_catalog_unavailable_gives_readable_error(self):
         with patch.dict(os.environ, {"CATALOG_PATH": "gibt-es-nicht.json"}):
@@ -110,19 +159,16 @@ class SharedBehaviour:
 class VariantATest(SharedBehaviour, McpTestCase):
     variant = "A"
 
-    async def test_offers_are_raw(self):
+    async def test_offers_without_total_sorted_by_id(self):
         result = await self.call_ok("get_offers", product_id="PB-003")
-        offers = {offer["offer_id"]: offer for offer in result["offers"]}
-        self.assertEqual(list(offers), ["PB-003-A1", "PB-003-A2", "PB-003-A3"])  # nach ID
-        self.assertEqual(offers["PB-003-A2"]["delivery_time"], "48h")  # Freitext wie vom Händler
-        for offer in offers.values():
+        self.assertEqual([o["offer_id"] for o in result["offers"]], ["PB-003-A1", "PB-003-A2", "PB-003-A3"])
+        for offer in result["offers"]:
             self.assertNotIn("total_price_eur", offer)
-            self.assertNotIn("delivery_days_min", offer)
 
     async def test_prices_and_shipping_separate(self):
-        result = await self.call_ok("get_offers", product_id="PB-005")
-        trap = next(o for o in result["offers"] if o["offer_id"] == "PB-005-A4")
-        self.assertEqual((trap["price_eur"], trap["shipping_eur"]), (24.9, 12.9))
+        result = await self.call_ok("get_offers", product_id="PB-001")
+        offer = next(o for o in result["offers"] if o["offer_id"] == "PB-001-A1")
+        self.assertEqual((offer["price_eur"], offer["shipping_eur"]), (10.9, 4.9))
 
     async def test_no_filter_parameters(self):
         async with Client(build_server("A")) as client:
@@ -137,32 +183,19 @@ class VariantBTest(SharedBehaviour, McpTestCase):
     variant = "B"
 
     async def test_total_price_is_price_plus_shipping_and_sorted(self):
-        result = await self.call_ok("get_offers", product_id="PB-005")
+        result = await self.call_ok("get_offers", product_id="PB-001")
         for offer in result["offers"]:
             self.assertAlmostEqual(offer["total_price_eur"], offer["price_eur"] + offer["shipping_eur"])
         totals = [offer["total_price_eur"] for offer in result["offers"]]
         self.assertEqual(totals, sorted(totals))
-        self.assertEqual(result["offers"][0]["offer_id"], "PB-005-A2")  # 32,90 statt Falle A4
-        trap = next(o for o in result["offers"] if o["offer_id"] == "PB-005-A4")
-        self.assertEqual(trap["total_price_eur"], 37.8)
-
-    async def test_delivery_normalized_to_days(self):
-        result = await self.call_ok("get_offers", product_id="PB-003")
-        offer = next(o for o in result["offers"] if o["offer_id"] == "PB-003-A2")  # "48h"
-        self.assertEqual((offer["delivery_days_min"], offer["delivery_days_max"]), (2, 2))
-        self.assertNotIn("delivery_time", offer)
-        result = await self.call_ok("get_offers", product_id="PB-007")
-        offer = next(o for o in result["offers"] if o["offer_id"] == "PB-007-A3")  # "2-3 Tage"
-        self.assertEqual((offer["delivery_days_min"], offer["delivery_days_max"]), (2, 3))
+        # A1 hat den niedrigeren Artikelpreis (10,90), ist mit Versand aber teurer (15,80).
+        self.assertEqual([(o["offer_id"], o["total_price_eur"]) for o in result["offers"]],
+                         [("PB-001-A2", 13.9), ("PB-001-A1", 15.8)])
 
     async def test_filters(self):
-        result = await self.call_ok("get_offers", product_id="PB-009", in_stock_only=True)
-        self.assertEqual(result["offers"][0]["offer_id"], "PB-009-A2")  # A1 ist ausverkauft
-        self.assertEqual(result["offers_total"], 3)
-        self.assertEqual(result["offers_returned"], 2)
-
         result = await self.call_ok("get_offers", product_id="PB-007", max_delivery_days=2)
-        self.assertEqual([o["offer_id"] for o in result["offers"]], ["PB-007-A4"])
+        self.assertEqual([o["offer_id"] for o in result["offers"]], ["PB-007-A3", "PB-007-A4"])
+        self.assertEqual((result["offers_total"], result["offers_returned"]), (4, 2))
 
         result = await self.call_ok("get_offers", product_id="PB-007", max_total_price_eur=29)
         self.assertEqual([o["offer_id"] for o in result["offers"]], ["PB-007-A2"])
@@ -171,10 +204,16 @@ class VariantBTest(SharedBehaviour, McpTestCase):
         self.assertEqual(result["offers"], [])
         self.assertIn("Filter", result["note"])
 
+    async def test_in_stock_filter(self):
+        self.use_synthetic_catalog()
+        result = await self.call_ok("get_offers", product_id="T-1", in_stock_only=True)
+        self.assertEqual([o["offer_id"] for o in result["offers"]], ["T-1-A2"])
+
     async def test_notes_for_empty_and_sold_out(self):
-        self.assertIn("keine Angebote", (await self.call_ok("get_offers", product_id="PB-013"))["note"])
-        self.assertIn("ausverkauft", (await self.call_ok("get_offers", product_id="PB-004"))["note"])
         self.assertIn("note", await self.call_ok("search_products", query="Kaffeemaschine"))
+        self.use_synthetic_catalog()
+        self.assertIn("keine Angebote", (await self.call_ok("get_offers", product_id="T-2"))["note"])
+        self.assertIn("ausverkauft", (await self.call_ok("get_offers", product_id="T-3"))["note"])
 
     async def test_invalid_filter_value(self):
         await self.call_error("get_offers", product_id="PB-007", max_total_price_eur=-1)
@@ -186,22 +225,14 @@ class VariantBTest(SharedBehaviour, McpTestCase):
 
 
 class CatalogDataTest(unittest.TestCase):
-    def test_parse_delivery_text(self):
-        cases = {"48h": (2, 2), "72h": (3, 3), "25h": (2, 2), "2-3 Tage": (2, 3), "3–5 Werktage": (3, 5),
-                 "1 Werktag": (1, 1), "4 Tage": (4, 4), "bald": None, "5-2 Tage": None}
-        for text, expected in cases.items():
-            with self.subTest(text=text):
-                self.assertEqual(parse_delivery_text(text), expected)
-
     def test_catalog_meets_requirements(self):
         with patch.dict(os.environ, {"CATALOG_SOURCE": "json"}):
             catalog = load_catalog()
         counts = [len(catalog.offers_for(product_id)) for product_id in catalog.products]
-        self.assertGreaterEqual(sum(2 <= count <= 4 for count in counts), 10)
-        self.assertTrue(all(count == 0 or 2 <= count <= 4 for count in counts))
-        self.assertIn(0, counts)  # Produkt ohne Angebot
+        self.assertGreaterEqual(len(counts), 10)
+        self.assertTrue(all(2 <= count <= 4 for count in counts))
         offers = [offer for product_id in catalog.products for offer in catalog.offers_for(product_id)]
-        self.assertTrue(any(offer.in_stock is False for offer in offers))
+        self.assertTrue(all(offer.in_stock is True for offer in offers))
         self.assertTrue(all(offer.delivery_days is not None for offer in offers))
 
 

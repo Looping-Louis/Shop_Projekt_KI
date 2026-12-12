@@ -35,11 +35,11 @@ Die Datei [data/catalog.json](data/catalog.json) enthält die Liste `products`. 
 - Produkt- und Angebots-IDs sind jeweils im gesamten Katalog eindeutig und stabil. Sie beginnen mit einem Buchstaben oder einer Ziffer und dürfen ASCII-Buchstaben, Ziffern, Bindestriche und Unterstriche enthalten. Die Beispiel-ID `produkt-01` ergibt die URL `/produkte/produkt-01`.
 - Gemeinsame Eigenschaften stehen in `attributes` am Produkt, angebotsspezifische Eigenschaften in `attributes` am Angebot. Werte können Texte, Zahlen, Wahrheitswerte oder `null` sein. In der Übersicht erscheinen die ersten drei Produktmerkmale in Dateireihenfolge.
 - `price_cents` und `shipping_cents` sind ganze Eurocentbeträge. Der Wert `0` in `shipping_cents` steht für kostenlosen Versand. Bei fehlenden Werten das Feld weglassen oder `null` eintragen. Ein Gesamtpreis ist nur berechenbar, wenn beide Beträge vorhanden sind.
-- `delivery_time` ist die Lieferzeit als Freitext des Händlers, etwa `"3 Werktage"`, `"2-3 Tage"` oder `"48h"`. `catalog.py` übersetzt sie in Werktage (min, max). Unbekannte Formate werden beim Laden abgelehnt. Das ältere Feld `delivery_workdays` (ganze Werktage) wird weiterhin gelesen. `seller_rating` ist eine Zahl von 0 bis 5.
+- `delivery_workdays` gibt die Lieferzeit in ganzen Werktagen an. `seller_rating` ist eine Zahl von 0 bis 5.
 - `availability` ist `in_stock` (lieferbar) oder `out_of_stock` (ausverkauft).
 - Einen Gesamtpreis bitte **nicht** eintragen. Er wird aus Preis und Versand berechnet (siehe [docs/lernweg.md](docs/lernweg.md)).
 
-Die mitgelieferten Daten sind synthetisch und enthalten absichtliche Fallstricke für den Agenten-Testsatz, beschrieben in [docs/fallstricke.md](docs/fallstricke.md). Sie werden mit `python scripts/extend_catalog.py` reproduzierbar ergänzt (fester Seed, idempotent).
+Die mitgelieferten Daten sind synthetisch. Welche Stolperstellen für den Agenten-Testsatz sie schon enthalten, steht in [docs/fallstricke.md](docs/fallstricke.md).
 
 Das folgende Beispiel zeigt ein Produkt mit zwei Angeboten.
 
@@ -57,7 +57,7 @@ Das folgende Beispiel zeigt ein Produkt mit zwei Angeboten.
           "seller": "Händler A",
           "price_cents": 4990,
           "shipping_cents": 1000,
-          "delivery_time": "3 Werktage",
+          "delivery_workdays": 3,
           "availability": "in_stock",
           "seller_rating": 4.7,
           "attributes": {"Angebotsmerkmal": "Wert A"}
@@ -67,7 +67,7 @@ Das folgende Beispiel zeigt ein Produkt mit zwei Angeboten.
           "seller": "Händler B",
           "price_cents": 5490,
           "shipping_cents": 0,
-          "delivery_time": "24h",
+          "delivery_workdays": 1,
           "availability": "out_of_stock",
           "seller_rating": 4.5,
           "attributes": {"Angebotsmerkmal": "Wert B"}
@@ -82,7 +82,7 @@ Der Katalogzugriff unterstützt weiterhin das bisherige Format mit einer separat
 
 ## Gemeinsamer Katalogzugriff
 
-`catalog.py` ist von Flask unabhängig und wird von Website und MCP-Server gemeinsam genutzt. `catalog.products` enthält die Produkte nach ID. `catalog.offers_for(product_id)` liefert die Angebote nach Gesamtpreis aufsteigend. Angebote mit unbekanntem Gesamtpreis folgen am Ende. `offer.total_cents` und `catalog.cheapest_total_cents(product_id)` (nur lieferbare Angebote) geben den jeweiligen Centbetrag oder `None` zurück. `offer.delivery_text` ist die Händlerangabe, `offer.delivery_days` dieselbe Angabe als (min, max), `offer.in_stock` ist `True`, `False` oder `None`.
+`catalog.py` ist von Flask unabhängig und wird von Website und MCP-Server gemeinsam genutzt. `catalog.products` enthält die Produkte nach ID. `catalog.offers_for(product_id)` liefert die Angebote nach Gesamtpreis aufsteigend. Angebote mit unbekanntem Gesamtpreis folgen am Ende. `offer.total_cents` und `catalog.cheapest_total_cents(product_id)` (nur lieferbare Angebote) geben den jeweiligen Centbetrag oder `None` zurück. `offer.delivery_days` ist die Lieferzeit als (min, max) Werktage, `offer.in_stock` ist `True`, `False` oder `None`.
 
 ## MCP-Server
 
@@ -116,8 +116,8 @@ Einbinden in einen MCP-Client (übliches `mcpServers`-Format, Pfade anpassen):
 
 `--variant A|B` oder die Umgebungsvariable `MCP_VARIANT` (das CLI-Argument hat Vorrang, Standard ist `B`).
 
-- **A „minimal“**: knappe Beschreibungen, Artikelpreis und Versand getrennt, kein Gesamtpreis, Lieferzeit als Händler-Freitext, keine Filter, knappe Fehlermeldungen.
-- **B „reichhaltig“**: ausführliche Beschreibungen (inkl. Hinweis auf Versandkosten), `total_price_eur`, Lieferzeit einheitlich in Werktagen, Filter, Fehlermeldungen mit Lösungshinweis.
+- **A „minimal“**: knappe Beschreibungen, Artikelpreis und Versand getrennt, kein Gesamtpreis, Angebote nach ID sortiert, keine Filter, knappe Fehlermeldungen.
+- **B „reichhaltig“**: ausführliche Beschreibungen (inkl. Hinweis auf Versandkosten), `total_price_eur`, Angebote nach Gesamtpreis sortiert, Filter, Fehlermeldungen mit Lösungshinweis.
 
 Die genaue Gegenüberstellung mit Hypothesen steht in [docs/mcp_varianten.md](docs/mcp_varianten.md).
 
@@ -127,7 +127,7 @@ Die genaue Gegenüberstellung mit Hypothesen steht in [docs/mcp_varianten.md](do
 |---|---|---|
 | `search_products` | `query` (leer = alle), `max_results` (1–50, Standard 10) | Kurzinfo je Treffer: `product_id`, `name`, `brand`, `description` (ohne Angebote) |
 | `get_product_details` | `product_id` | Beschreibung, Kategorie, Merkmale (`attributes`, Einheit im Namen, z. B. `capacity_mah`) |
-| `get_offers` | `product_id`; nur B zusätzlich: `max_total_price_eur`, `max_delivery_days`, `in_stock_only` | Alle Angebote: `offer_id`, `seller`, `price_eur`, `shipping_eur`, `seller_rating` (0–5), `availability`, `attributes`. A zusätzlich: `delivery_time` (Freitext). B zusätzlich: `total_price_eur`, `delivery_days_min`/`_max`, nach Gesamtpreis sortiert, `offers_total`/`offers_returned`, ggf. `note` |
+| `get_offers` | `product_id`; nur B zusätzlich: `max_total_price_eur`, `max_delivery_days`, `in_stock_only` | Alle Angebote: `offer_id`, `seller`, `price_eur`, `shipping_eur`, `delivery_days_min`/`_max` (Werktage), `seller_rating` (0–5), `availability`, `attributes`. A nach `offer_id` sortiert. B zusätzlich: `total_price_eur`, nach Gesamtpreis sortiert, `offers_total`/`offers_returned`, ggf. `note` |
 
 Alle Tools geben JSON zurück (`structured_content` und denselben Inhalt als Text). Bei unbekannter ID oder ungültigem Parameter kommt ein Tool-Ergebnis mit `is_error: true` und einer lesbaren Meldung zurück, kein Stacktrace.
 
@@ -158,5 +158,5 @@ Die Shop-Tests ersetzen MongoDB durch eine Fake-Collection. Die MCP-Tests ([test
 ## Weitere Dokumentation
 
 - [docs/mcp_varianten.md](docs/mcp_varianten.md): Unterschiede A/B und Hypothesen
-- [docs/fallstricke.md](docs/fallstricke.md): absichtliche Fallstricke im Katalog
+- [docs/fallstricke.md](docs/fallstricke.md): Stolperstellen, die schon in den Katalogdaten stecken
 - [docs/lernweg.md](docs/lernweg.md): Entscheidungen, Alternativen, Versionen, Überraschungen
