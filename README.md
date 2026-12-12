@@ -1,6 +1,6 @@
 # Shopping Agent
 
-Der Shop für das DHBW-Projekt zeigt den gemeinsamen Produktkatalog und vergleicht Händlerangebote anhand ihrer Gesamtpreise inklusive Versand.
+Der Shop für das DHBW-Projekt zeigt den gemeinsamen Produktkatalog und vergleicht Händlerangebote anhand ihrer Gesamtpreise inklusive Versand. Ein [MCP-Server](#mcp-server) bietet dieselben Daten einem KI-Agenten über lesende Tools an, in zwei Varianten für die Untersuchung.
 
 ## Lokal starten
 
@@ -9,10 +9,24 @@ Im Projektverzeichnis mit Python ab Version 3.10 ausführen.
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
+export CATALOG_SOURCE=json        # lokale Datei statt MongoDB (siehe unten)
 .venv/bin/python -m flask --app app run
 ```
 
-Der Katalog ist unter [http://127.0.0.1:5000/](http://127.0.0.1:5000/) erreichbar. Der laufende Shop benötigt keine externen Dienste oder API-Schlüssel.
+Unter Windows heißt der Interpreter `.venv\Scripts\python`, und die Variable wird in PowerShell mit `$env:CATALOG_SOURCE = "json"` gesetzt.
+
+Der Katalog ist unter [http://127.0.0.1:5000/](http://127.0.0.1:5000/) erreichbar.
+
+## Datenquelle
+
+Website und MCP-Server lesen beide über `load_catalog()` aus [catalog.py](catalog.py), also immer über dieselbe Datenschicht. Woher gelesen wird, legt `CATALOG_SOURCE` fest:
+
+| `CATALOG_SOURCE` | Quelle | Weitere Variablen |
+|---|---|---|
+| `mongodb` (Standard, so läuft Render) | MongoDB Atlas | `MONGODB_URI`, optional `MONGODB_DATABASE`, `MONGODB_COLLECTION` |
+| `json` | [data/catalog.json](data/catalog.json) | optional `CATALOG_PATH` |
+
+Website und MCP-Server müssen mit derselben Einstellung laufen, sonst sehen sie unterschiedliche Daten. Eine Vorlage steht in [.env.example](.env.example). Zugangsdaten gehören nie ins Repo: `.env` steht in `.gitignore`, und die Anwendungen lesen `.env` nicht selbst ein.
 
 ## Katalog befüllen
 
@@ -21,7 +35,11 @@ Die Datei [data/catalog.json](data/catalog.json) enthält die Liste `products`. 
 - Produkt- und Angebots-IDs sind jeweils im gesamten Katalog eindeutig und stabil. Sie beginnen mit einem Buchstaben oder einer Ziffer und dürfen ASCII-Buchstaben, Ziffern, Bindestriche und Unterstriche enthalten. Die Beispiel-ID `produkt-01` ergibt die URL `/produkte/produkt-01`.
 - Gemeinsame Eigenschaften stehen in `attributes` am Produkt, angebotsspezifische Eigenschaften in `attributes` am Angebot. Werte können Texte, Zahlen, Wahrheitswerte oder `null` sein. In der Übersicht erscheinen die ersten drei Produktmerkmale in Dateireihenfolge.
 - `price_cents` und `shipping_cents` sind ganze Eurocentbeträge. Der Wert `0` in `shipping_cents` steht für kostenlosen Versand. Bei fehlenden Werten das Feld weglassen oder `null` eintragen. Ein Gesamtpreis ist nur berechenbar, wenn beide Beträge vorhanden sind.
-- `delivery_workdays` gibt die Lieferzeit in ganzen Werktagen an. `seller_rating` ist eine Zahl von 0 bis 5.
+- `delivery_time` ist die Lieferzeit als Freitext des Händlers, etwa `"3 Werktage"`, `"2-3 Tage"` oder `"48h"`. `catalog.py` übersetzt sie in Werktage (min, max). Unbekannte Formate werden beim Laden abgelehnt. Das ältere Feld `delivery_workdays` (ganze Werktage) wird weiterhin gelesen. `seller_rating` ist eine Zahl von 0 bis 5.
+- `availability` ist `in_stock` (lieferbar) oder `out_of_stock` (ausverkauft).
+- Einen Gesamtpreis bitte **nicht** eintragen. Er wird aus Preis und Versand berechnet (siehe [docs/lernweg.md](docs/lernweg.md)).
+
+Die mitgelieferten Daten sind synthetisch und enthalten absichtliche Fallstricke für den Agenten-Testsatz, beschrieben in [docs/fallstricke.md](docs/fallstricke.md). Sie werden mit `python scripts/extend_catalog.py` reproduzierbar ergänzt (fester Seed, idempotent).
 
 Das folgende Beispiel zeigt ein Produkt mit zwei Angeboten.
 
@@ -39,7 +57,8 @@ Das folgende Beispiel zeigt ein Produkt mit zwei Angeboten.
           "seller": "Händler A",
           "price_cents": 4990,
           "shipping_cents": 1000,
-          "delivery_workdays": 3,
+          "delivery_time": "3 Werktage",
+          "availability": "in_stock",
           "seller_rating": 4.7,
           "attributes": {"Angebotsmerkmal": "Wert A"}
         },
@@ -48,7 +67,8 @@ Das folgende Beispiel zeigt ein Produkt mit zwei Angeboten.
           "seller": "Händler B",
           "price_cents": 5490,
           "shipping_cents": 0,
-          "delivery_workdays": 1,
+          "delivery_time": "24h",
+          "availability": "out_of_stock",
           "seller_rating": 4.5,
           "attributes": {"Angebotsmerkmal": "Wert B"}
         }
@@ -62,7 +82,70 @@ Der Katalogzugriff unterstützt weiterhin das bisherige Format mit einer separat
 
 ## Gemeinsamer Katalogzugriff
 
-`catalog.py` ist von Flask unabhängig. Der spätere MCP-Server kann `load_catalog()` aus diesem Modul importieren. Standardmäßig liest die Funktion dieselbe JSON-Datei wie der Shop. `catalog.products` enthält die Produkte nach ID. `catalog.offers_for(product_id)` liefert die Angebote nach Gesamtpreis aufsteigend. Angebote mit unbekanntem Gesamtpreis folgen am Ende. `offer.total_cents` und `catalog.cheapest_total_cents(product_id)` geben den jeweiligen Centbetrag oder `None` zurück.
+`catalog.py` ist von Flask unabhängig und wird von Website und MCP-Server gemeinsam genutzt. `catalog.products` enthält die Produkte nach ID. `catalog.offers_for(product_id)` liefert die Angebote nach Gesamtpreis aufsteigend. Angebote mit unbekanntem Gesamtpreis folgen am Ende. `offer.total_cents` und `catalog.cheapest_total_cents(product_id)` (nur lieferbare Angebote) geben den jeweiligen Centbetrag oder `None` zurück. `offer.delivery_text` ist die Händlerangabe, `offer.delivery_days` dieselbe Angabe als (min, max), `offer.in_stock` ist `True`, `False` oder `None`.
+
+## MCP-Server
+
+[mcp_server.py](mcp_server.py) ist ein MCP-Server mit dem offiziellen Python-SDK (`mcp==2.3.0`, Klasse `MCPServer`). Er bietet ausschließlich lesende Tools an. Bestellung, Bezahlung und Konten gibt es nicht.
+
+### Starten
+
+```sh
+export CATALOG_SOURCE=json                     # oder MONGODB_URI setzen
+.venv/bin/python mcp_server.py --variant B     # stdio (Standard)
+.venv/bin/python mcp_server.py --variant A --transport http --port 8000   # Streamable HTTP unter http://127.0.0.1:8000/mcp
+```
+
+Bei stdio wartet der Server still auf Nachrichten über stdin/stdout. Normalerweise startet ihn der Agent selbst als Unterprozess. Logs (Variante, Datenquelle) erscheinen auf stderr.
+
+Einbinden in einen MCP-Client (übliches `mcpServers`-Format, Pfade anpassen):
+
+```json
+{
+  "mcpServers": {
+    "powerbank-shop": {
+      "command": "/pfad/zum/repo/.venv/bin/python",
+      "args": ["/pfad/zum/repo/mcp_server.py", "--variant", "A"],
+      "env": {"CATALOG_SOURCE": "json"}
+    }
+  }
+}
+```
+
+### Variante wählen
+
+`--variant A|B` oder die Umgebungsvariable `MCP_VARIANT` (das CLI-Argument hat Vorrang, Standard ist `B`).
+
+- **A „minimal“**: knappe Beschreibungen, Artikelpreis und Versand getrennt, kein Gesamtpreis, Lieferzeit als Händler-Freitext, keine Filter, knappe Fehlermeldungen.
+- **B „reichhaltig“**: ausführliche Beschreibungen (inkl. Hinweis auf Versandkosten), `total_price_eur`, Lieferzeit einheitlich in Werktagen, Filter, Fehlermeldungen mit Lösungshinweis.
+
+Die genaue Gegenüberstellung mit Hypothesen steht in [docs/mcp_varianten.md](docs/mcp_varianten.md).
+
+### Tools
+
+| Tool | Parameter | Liefert |
+|---|---|---|
+| `search_products` | `query` (leer = alle), `max_results` (1–50, Standard 10) | Kurzinfo je Treffer: `product_id`, `name`, `brand`, `description` (ohne Angebote) |
+| `get_product_details` | `product_id` | Beschreibung, Kategorie, Merkmale (`attributes`, Einheit im Namen, z. B. `capacity_mah`) |
+| `get_offers` | `product_id`; nur B zusätzlich: `max_total_price_eur`, `max_delivery_days`, `in_stock_only` | Alle Angebote: `offer_id`, `seller`, `price_eur`, `shipping_eur`, `seller_rating` (0–5), `availability`, `attributes`. A zusätzlich: `delivery_time` (Freitext). B zusätzlich: `total_price_eur`, `delivery_days_min`/`_max`, nach Gesamtpreis sortiert, `offers_total`/`offers_returned`, ggf. `note` |
+
+Alle Tools geben JSON zurück (`structured_content` und denselben Inhalt als Text). Bei unbekannter ID oder ungültigem Parameter kommt ein Tool-Ergebnis mit `is_error: true` und einer lesbaren Meldung zurück, kein Stacktrace.
+
+### Manuell testen
+
+Mit dem mitgelieferten Client, der den Server über stdio startet:
+
+```sh
+.venv/bin/python scripts/try_mcp_client.py --variant A                      # Tools und Schemas anzeigen
+.venv/bin/python scripts/try_mcp_client.py --variant B get_offers '{"product_id": "PB-005"}'
+.venv/bin/python scripts/try_mcp_client.py --variant B search_products '{"query": "Travel 20"}'
+```
+
+Oder im [MCP Inspector](https://github.com/modelcontextprotocol/inspector), der Node.js und `npx` braucht und eine Browser-Oberfläche öffnet:
+
+```sh
+CATALOG_SOURCE=json npx @modelcontextprotocol/inspector .venv/bin/python mcp_server.py --variant B
+```
 
 ## Tests
 
@@ -70,4 +153,10 @@ Der Katalogzugriff unterstützt weiterhin das bisherige Format mit einer separat
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-Die Tests verwenden temporäre Katalogdateien.
+Die Shop-Tests ersetzen MongoDB durch eine Fake-Collection. Die MCP-Tests ([tests/test_mcp_server.py](tests/test_mcp_server.py)) sprechen beide Varianten über den In-Memory-Client des SDK an und nutzen die echte `data/catalog.json`.
+
+## Weitere Dokumentation
+
+- [docs/mcp_varianten.md](docs/mcp_varianten.md): Unterschiede A/B und Hypothesen
+- [docs/fallstricke.md](docs/fallstricke.md): absichtliche Fallstricke im Katalog
+- [docs/lernweg.md](docs/lernweg.md): Entscheidungen, Alternativen, Versionen, Überraschungen

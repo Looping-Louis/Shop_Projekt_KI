@@ -38,6 +38,7 @@
                             <th scope="col" role="columnheader">Versandkosten</th>
                             <th scope="col" role="columnheader" aria-sort="ascending">Gesamtpreis</th>
                             <th scope="col" role="columnheader">Lieferzeit</th>
+                            <th scope="col" role="columnheader">Verfügbarkeit</th>
                             <th scope="col" role="columnheader">Händlerbewertung</th>
                             <th scope="col" role="columnheader">Angebotsmerkmale</th>
                         </tr>
@@ -64,6 +65,10 @@
                                 <td role="cell">
                                     <span class="mobile-label" aria-hidden="true">Lieferzeit</span>
                                     <span>{{ offer.delivery_days|delivery }}</span>
+                                </td>
+                                <td role="cell">
+                                    <span class="mobile-label" aria-hidden="true">Verfügbarkeit</span>
+                                    <span>{{ offer.in_stock|availability }}</span>
                                 </td>
                                 <td role="cell">
                                     <span class="mobile-label" aria-hidden="true">Händlerbewertung</span>

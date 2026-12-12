@@ -16,24 +16,21 @@ class FakeCollection:
 
 class ShopTest(unittest.TestCase):
     def setUp(self):
-    self.catalog_document = {"products": [], "offers": []}
-    self.collection = FakeCollection(self)
+        self.catalog_document = {"products": [], "offers": []}
+        self.collection = FakeCollection(self)
 
+        mongo = patch("catalog._get_collection", return_value=self.collection)
+        mongo.start()
+        self.addCleanup(mongo.stop)
 
-    mongo = patch("catalog._get_collection", return_value=self.collection)
-    mongo.start()
-    self.addCleanup(mongo.stop)
+        config = patch.dict(app.config, {"TESTING": True})
+        config.start()
+        self.addCleanup(config.stop)
 
-
-    config = patch.dict(app.config, {"TESTING": True})
-    config.start()
-    self.addCleanup(config.stop)
-
-
-    self.client = app.test_client()
+        self.client = app.test_client()
 
     def write_catalog(self, products, offers):
-    self.catalog_document = {"products": products, "offers": offers}
+        self.catalog_document = {"products": products, "offers": offers}
 
     def test_empty_catalog(self):
         self.write_catalog([], [])

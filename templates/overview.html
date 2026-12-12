@@ -24,6 +24,8 @@
                             <span class="muted">{{ offer_count }} {{ 'Angebot' if offer_count == 1 else 'Angebote' }}</span>
                             {% if cheapest is not none %}
                                 <span class="price">ab <strong>{{ cheapest|euro }}</strong> inkl. Versand</span>
+                            {% elif catalog.offers_for(product.id)|selectattr('in_stock', 'false')|list|length == offer_count %}
+                                <span class="muted">Alle Angebote ausverkauft</span>
                             {% else %}
                                 <span>Gesamtpreis: <span class="muted">Keine Angabe</span></span>
                             {% endif %}
