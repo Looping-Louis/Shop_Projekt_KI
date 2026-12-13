@@ -62,3 +62,27 @@ Kurze Einträge zu Entscheidungen, Alternativen und Überraschungen. Stand: 12.1
 - Manuell über stdio als Unterprozess mit `scripts/try_mcp_client.py` (beide Varianten) und über `--transport http` mit einem URL-Client.
 - Den MCP Inspector habe ich nicht selbst bedient (er braucht Node/npx und eine Browser-Oberfläche). Der Aufruf steht in der README.
 - MongoDB als Quelle konnte ich nicht gegen Atlas testen, weil ich keine Zugangsdaten habe. Der Mongo-Pfad ist unverändert und durch die bestehenden Shop-Tests (Fake-Collection) abgedeckt.
+
+# Lernweg: KI-Einkaufsagent
+
+Entscheidungen und Ergebnisse stehen ausführlich in [agent.md](agent.md). Hier nur, was unterwegs überrascht hat. Stand: 13.12.2026.
+
+## Verwendete Versionen
+
+| Komponente | Version | Hinweis |
+|---|---|---|
+| Python | 3.12.16 | macOS 27, Apple M4, 24 GB |
+| mcp | 2.3.0 | Client aus demselben SDK wie der Server |
+| openai (Python-Paket) | 3.68.0 | nur als Client für die OpenAI-kompatible Schnittstelle von Ollama |
+| Ollama | 0.40.21 | über Homebrew |
+| qwen3.5:9b | d63f830f28d5 | Standardmodell |
+| llama3.1:8b | 46e0c10c039e | Vergleichsmodell |
+
+## Unerwartetes
+
+- **Kleine Modelle füllen Felder, die leer bleiben sollen.** Llama erfand zum Auftrag „Nuvora Slim 10, höchstens 27 Euro“ neun Pflichtmerkmale, darunter „Farbe Schwarz“ und „Gewicht 200 g“. Das Ergebnis war ein falsches „kein passendes Angebot“. Die Anweisung „Erfinde nichts dazu“ half nicht, ein einziges Beispiel mit vielen leeren Feldern schon.
+- **Richtige Zahlen können eine falsche Aussage ergeben.** „Das günstigste Angebot kostet 24,80 €“ enthielt nur echte Zahlen, das günstigste kostete aber 23,90 €. Ein reiner Zahlenabgleich merkt das nicht. Deshalb gibt das Programm Bestwerte und Preisabstand vor, prüft entsprechende Aussagen und lässt den Text bei Fehlern einmal neu schreiben. Gefunden haben wir solche Sätze nur, weil wir die Texte gelesen haben. Alle Läufe galten als richtig.
+- **Ein richtiges Ergebnis heißt nicht, dass jeder Schritt klappt.** Llama rief in der Testreihe nie selbst Angebote ab. Aufgefallen ist das nur, weil das Protokoll bei jedem MCP-Aufruf festhält, ob er vom Modell oder vom Programm kam.
+- **Ollama schneidet lange Eingaben ab**, wenn die Kontextgröße zu klein ist. Über die OpenAI-kompatible Schnittstelle lässt sie sich nicht je Anfrage setzen, nur beim Start mit `OLLAMA_CONTEXT_LENGTH`. Der Kurzcheck prüft sie deshalb.
+- **Port 5000 ist auf macOS oft belegt** (AirPlay-Empfang). Die Vorführung nutzt 5001.
+- **Laufzeiten schwanken stark.** Nachts dauerten einzelne Läufe ein Mehrfaches, der Rechner lief dabei zeitweise im Akkubetrieb und im Ruhezustand. Wiederholte Aufträge sind schneller, weil Ollama den gemeinsamen Anfang der Eingabe zwischenspeichert.

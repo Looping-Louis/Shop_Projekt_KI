@@ -1,6 +1,6 @@
 # Shopping Agent
 
-Der Shop für das DHBW-Projekt zeigt den gemeinsamen Produktkatalog und vergleicht Händlerangebote anhand ihrer Gesamtpreise inklusive Versand. Ein [MCP-Server](#mcp-server) bietet dieselben Daten einem KI-Agenten über lesende Tools an, in zwei Varianten für die Untersuchung.
+Der Shop für das DHBW-Projekt zeigt den gemeinsamen Produktkatalog und vergleicht Händlerangebote anhand ihrer Gesamtpreise inklusive Versand. Ein [MCP-Server](#mcp-server) bietet dieselben Daten einem KI-Agenten über lesende Tools an, in zwei Varianten für die Untersuchung. Der [KI-Einkaufsagent](#ki-einkaufsagent) nimmt einen frei formulierten Auftrag entgegen, fragt den Shop über MCP ab und begründet seine Empfehlung.
 
 ## Lokal starten
 
@@ -147,16 +147,40 @@ Oder im [MCP Inspector](https://github.com/modelcontextprotocol/inspector), der 
 CATALOG_SOURCE=json npx @modelcontextprotocol/inspector .venv/bin/python mcp_server.py --variant B
 ```
 
+## KI-Einkaufsagent
+
+[agent.py](agent.py) versteht einen Auftrag in natürlicher Sprache, ruft Produkte und Angebote über den MCP-Server ab und empfiehlt ein Angebot oder sagt klar, dass keines passt. Das Sprachmodell läuft lokal über [Ollama](https://ollama.com/), andere OpenAI-kompatible Anbieter lassen sich per Umgebungsvariable einstellen.
+
+```sh
+ollama pull qwen3.5:9b                                     # einmalig, 7,6 GB
+OLLAMA_CONTEXT_LENGTH=16384 ollama serve                   # eigenes Terminal
+
+export CATALOG_SOURCE=json
+.venv/bin/python scripts/demo_check.py                     # ist alles bereit?
+.venv/bin/python agent.py "Nuvora Slim 10, höchstens 27 Euro, in 4 Werktagen, der Preis ist am wichtigsten"
+.venv/bin/python agent.py                                  # Dialog
+.venv/bin/python agent.py --orders demo/auftraege.json --repeat 3   # Testreihe mit Protokollen in laeufe/
+```
+
+Den MCP-Server startet der Agent selbst. Mit `--variant A|B` wählt man die Schnittstelle, mit `--mode code|model+code|model`, wer die Vorgaben prüft.
+
+- [docs/demo.md](docs/demo.md): Startfolge und Ablauf der Vorführung
+- [docs/agent.md](docs/agent.md): Aufbau, Regeln, Laufprotokoll, Testergebnisse und Grenzen
+
 ## Tests
 
 ```sh
-.venv/bin/python -m unittest discover -s tests -v
+env -u CATALOG_SOURCE .venv/bin/python -m unittest discover -s tests -v
 ```
 
-Die Shop-Tests ersetzen MongoDB durch eine Fake-Collection. Die MCP-Tests ([tests/test_mcp_server.py](tests/test_mcp_server.py)) sprechen beide Varianten über den In-Memory-Client des SDK an und nutzen die echte `data/catalog.json`.
+`env -u` entfernt `CATALOG_SOURCE` für diesen Aufruf. Die Shop-Tests erwarten die Standardquelle MongoDB und schlagen sonst fehl, wenn in der Shell `CATALOG_SOURCE=json` gesetzt ist.
+
+Die Shop-Tests ersetzen MongoDB durch eine Fake-Collection. Die MCP-Tests ([tests/test_mcp_server.py](tests/test_mcp_server.py)) sprechen beide Varianten über den In-Memory-Client des SDK an und nutzen die echte `data/catalog.json`. Die Agenten-Tests ([tests/test_agent.py](tests/test_agent.py)) verwenden denselben echten Server, aber ein simuliertes Sprachmodell.
 
 ## Weitere Dokumentation
 
+- [docs/agent.md](docs/agent.md): KI-Einkaufsagent
+- [docs/demo.md](docs/demo.md): Vorführung
 - [docs/mcp_varianten.md](docs/mcp_varianten.md): Unterschiede A/B und Hypothesen
 - [docs/fallstricke.md](docs/fallstricke.md): absichtliche Fallstricke im Katalog
 - [docs/lernweg.md](docs/lernweg.md): Entscheidungen, Alternativen, Versionen, Überraschungen

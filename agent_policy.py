@@ -1,0 +1,446 @@
+"""Vorgaben, Prüfung und Rangfolge des Einkaufsagenten (ohne Sprachmodell, ohne MCP).
+
+Aufteilung:
+- agent_policy.py (diese Datei) reine Regeln: Was verlangt der Auftrag, welches Angebot
+                  erfüllt es, welches passt am besten?
+- agent_llm.py    Anbindung des Sprachmodells.
+- agent.py        Ablauf, MCP-Client, Ausgabe und Laufprotokoll.
+
+Der Agent steht für einen fremden Assistenten. Er kennt deshalb nur die Antworten der
+MCP-Tools und importiert bewusst nichts aus catalog.py oder mcp_tools.py, auch nicht die
+Umrechnung der Lieferzeit. Variante A und B werden hier auf dieselbe Form gebracht.
+"""
+
+import difflib
+import math
+import re
+from dataclasses import asdict, dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
+
+# Merkmale, die der Shop über get_product_details bzw. get_offers liefert.
+NUMBER_ATTRIBUTES = ("capacity_mah", "max_single_usb_c_output_w", "usb_c_output_ports",
+                     "usb_a_output_ports", "weight_g", "wireless_output_w")
+BOOL_ATTRIBUTES = ("integrated_usb_c_cable", "extra_usb_c_cable_included")
+TEXT_ATTRIBUTES = ("color",)
+ATTRIBUTES = NUMBER_ATTRIBUTES + BOOL_ATTRIBUTES + TEXT_ATTRIBUTES
+
+LABELS = {
+    "capacity_mah": ("Kapazität", "mAh"),
+    "max_single_usb_c_output_w": ("USB-C-Leistung", "W"),
+    "usb_c_output_ports": ("USB-C-Ausgänge", ""),
+    "usb_a_output_ports": ("USB-A-Ausgänge", ""),
+    "weight_g": ("Gewicht", "g"),
+    "wireless_output_w": ("kabellose Leistung", "W"),
+    "integrated_usb_c_cable": ("integriertes USB-C-Kabel", ""),
+    "extra_usb_c_cable_included": ("zusätzliches USB-C-Kabel", ""),
+    "color": ("Farbe", ""),
+    "total_price": ("Gesamtpreis", "€"),
+    "delivery_time": ("Lieferzeit", "Werktage"),
+    "seller_rating": ("Händlerbewertung", "von 5"),
+}
+
+# Kriterium -> True, wenn ein kleinerer Wert besser ist.
+CRITERIA = {"total_price": True, "delivery_time": True, "seller_rating": False, "weight_g": True,
+            "capacity_mah": False, "max_single_usb_c_output_w": False, "wireless_output_w": False}
+WEIGHTS = {"hoch": 3, "mittel": 2, "niedrig": 1}
+
+
+# ---------------------------------------------------------------------------
+# Vorgaben (Policy)
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Condition:
+    attribute: str
+    op: str  # min, max, equal
+    value: float | bool | str
+
+    def text(self) -> str:
+        label, unit = LABELS[self.attribute]
+        if isinstance(self.value, bool):
+            return label if self.value else f"kein {label}"
+        prefix = {"min": "mindestens ", "max": "höchstens ", "equal": ""}[self.op]
+        value = self.value if isinstance(self.value, str) else format_number(self.value)
+        return f"{label} {prefix}{value}{' ' + unit if unit else ''}"
+
+
+@dataclass
+class Policy:
+    product_name: str | None = None
+    brand: str | None = None
+    max_total_price_eur: float | None = None
+    max_delivery_days: int | None = None
+    min_seller_rating: float | None = None
+    required: list[Condition] = field(default_factory=list)
+    preferences: list[tuple[str, str]] = field(default_factory=list)  # (Kriterium, Gewicht)
+    wishes: list[tuple[Condition, str]] = field(default_factory=list)  # weiche Merkmalswünsche
+    uncheckable: list[str] = field(default_factory=list)  # gefordert, aber im Shop ohne Datenfeld
+    ambiguities: list[str] = field(default_factory=list)
+    assumptions: list[str] = field(default_factory=list)  # Annahmen und Warnungen des Programms
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def _condition_schema(with_weight: bool) -> dict:
+    properties = {
+        "attribute": {"type": "string", "enum": list(ATTRIBUTES)},
+        "op": {"type": "string", "enum": ["min", "max", "equal"]},
+        "value": {"anyOf": [{"type": "number"}, {"type": "boolean"}, {"type": "string"}]},
+    }
+    if with_weight:
+        properties["weight"] = {"type": "string", "enum": list(WEIGHTS)}
+    return {"type": "object", "properties": properties, "required": list(properties),
+            "additionalProperties": False}
+
+
+def _nullable(kind: str) -> dict:
+    return {"anyOf": [{"type": kind}, {"type": "null"}]}
+
+
+POLICY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "product_name": _nullable("string"),
+        "brand": _nullable("string"),
+        "max_total_price_eur": _nullable("number"),
+        "max_delivery_days": _nullable("integer"),
+        "min_seller_rating": _nullable("number"),
+        "required_attributes": {"type": "array", "items": _condition_schema(False)},
+        "preferences": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"criterion": {"type": "string", "enum": list(CRITERIA)},
+                           "weight": {"type": "string", "enum": list(WEIGHTS)}},
+            "required": ["criterion", "weight"], "additionalProperties": False}},
+        "wished_attributes": {"type": "array", "items": _condition_schema(True)},
+        "uncheckable_requirements": {"type": "array", "items": {"type": "string"}},
+        "ambiguities": {"type": "array", "items": {"type": "string"}},
+    },
+    "additionalProperties": False,
+}
+POLICY_SCHEMA["required"] = list(POLICY_SCHEMA["properties"])
+
+NUMBER_WORDS = {"ein": 1, "eine": 1, "einem": 1, "einen": 1, "einer": 1, "zwei": 2, "drei": 3,
+                "vier": 4, "fünf": 5, "sechs": 6, "sieben": 7, "acht": 8, "neun": 9, "zehn": 10,
+                "morgen": 1, "übermorgen": 2}
+
+
+def numbers_in(text: str) -> set[float]:
+    """Alle Zahlen eines Textes, in deutscher und englischer Schreibweise."""
+    found: set[float] = set()
+    for token in re.findall(r"\d+(?:[.,]\d+)*", text):
+        if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", token):  # 20.000
+            found.add(float(re.sub(r"[.,]", "", token)))
+        elif re.fullmatch(r"\d{1,3}(?:\.\d{3})+,\d+", token):  # 1.234,50
+            found.add(float(token.replace(".", "").replace(",", ".")))
+        elif re.fullmatch(r"\d+(?:[.,]\d+)?", token):  # 23,90 oder 23.90
+            found.add(float(token.replace(",", ".")))
+        else:  # z. B. Datum: in Einzelteilen
+            found.update(float(part) for part in re.findall(r"\d+", token))
+    return found
+
+
+def _numbers_in_order(order: str) -> set[float]:
+    numbers = numbers_in(order)
+    numbers.update(NUMBER_WORDS[word] for word in re.findall(r"\w+", order.lower()) if word in NUMBER_WORDS)
+    # "48 Stunden" -> 2 Tage, "20 Ah" -> 20000 mAh, "eine Woche" -> 5 Werktage
+    numbers.update({math.ceil(number / 24) for number in numbers if number >= 24})
+    numbers.update({number * 1000 for number in numbers if number <= 100})
+    if "woche" in order.lower():
+        numbers.update({5, 7})
+    return numbers
+
+
+def _read_condition(record: dict) -> Condition | None:
+    """Übernimmt eine Bedingung nur, wenn Merkmal und Wertetyp zusammenpassen."""
+    attribute, op, value = record["attribute"], record["op"], record["value"]
+    if attribute in BOOL_ATTRIBUTES:
+        if isinstance(value, str) and value.strip().lower() in ("true", "ja", "false", "nein"):
+            value = value.strip().lower() in ("true", "ja")
+        elif not isinstance(value, bool) and value in (0, 1):
+            value = bool(value)
+        return Condition(attribute, "equal", value) if isinstance(value, bool) else None
+    if attribute in NUMBER_ATTRIBUTES:
+        if isinstance(value, str):
+            numbers = numbers_in(value)
+            value = numbers.pop() if len(numbers) == 1 else None
+        return Condition(attribute, op, value) if type(value) in (int, float) else None
+    return Condition(attribute, "equal", value.strip()) if isinstance(value, str) and value.strip() else None
+
+
+def read_policy(data: dict, order: str) -> Policy:
+    """Macht aus der Modellausgabe geprüfte Vorgaben und notiert, was dabei auffällt."""
+    policy = Policy(ambiguities=[text for text in data.get("ambiguities", []) if text.strip()],
+                    uncheckable=[text for text in data.get("uncheckable_requirements", []) if text.strip()])
+
+    # "Powerbank" ist die ganze Warengruppe und kein Modellname.
+    name = re.sub(r"\bpower\s*banks?\b", "", data.get("product_name") or "", flags=re.I).strip(" -,\"„“")
+    policy.product_name = name or None
+    policy.brand = (data.get("brand") or "").strip() or None
+
+    in_order = _numbers_in_order(order)
+
+    def check_number(label: str, value: float) -> None:
+        if float(value) not in in_order:
+            policy.assumptions.append(f"{label} {format_number(value)} steht so nicht wörtlich im Auftrag. Bitte prüfen.")
+
+    for key, label in (("max_total_price_eur", "Höchstpreis"), ("max_delivery_days", "Lieferfrist"),
+                       ("min_seller_rating", "Mindestbewertung")):
+        value = data.get(key)
+        if value is None:
+            continue
+        if value < 0 or (value == 0 and key != "max_delivery_days"):
+            policy.assumptions.append(f"{label} {format_number(value)} ist kein sinnvoller Wert und wurde ignoriert.")
+            continue
+        setattr(policy, key, value)
+        check_number(label, value)
+
+    for record in data.get("required_attributes", []):
+        condition = _read_condition(record)
+        if condition is None:
+            policy.assumptions.append(f"Pflichtmerkmal nicht auswertbar: {record}")
+        elif condition not in policy.required:
+            policy.required.append(condition)
+            if condition.attribute in NUMBER_ATTRIBUTES and condition.value not in (0, 1):
+                check_number(LABELS[condition.attribute][0], condition.value)
+
+    seen = set()
+    for record in data.get("preferences", []):
+        if record["criterion"] not in seen:
+            seen.add(record["criterion"])
+            policy.preferences.append((record["criterion"], record["weight"]))
+    for record in data.get("wished_attributes", []):
+        condition = _read_condition(record)
+        # Was schon Pflicht ist, unterscheidet die übrigen Angebote nicht mehr.
+        if condition and condition not in policy.required and condition not in [w for w, _ in policy.wishes]:
+            policy.wishes.append((condition, record["weight"]))
+
+    if not policy.preferences and not policy.wishes:
+        policy.preferences.append(("total_price", "hoch"))
+        policy.assumptions.append("Keine Präferenz genannt. Unter den passenden Angeboten zählt der Gesamtpreis.")
+    return policy
+
+
+# ---------------------------------------------------------------------------
+# Angebote aus Variante A und B in eine gemeinsame Form bringen
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Offer:
+    offer_id: str
+    product_id: str
+    product_name: str
+    brand: str | None
+    seller: str | None
+    price_cents: int | None
+    shipping_cents: int | None
+    delivery_days: tuple[int, int] | None  # (frühestens, spätestens) in Werktagen
+    seller_rating: float | None
+    in_stock: bool | None
+    attributes: dict
+
+    @property
+    def total_cents(self) -> int | None:
+        if self.price_cents is None or self.shipping_cents is None:
+            return None
+        return self.price_cents + self.shipping_cents
+
+    def value(self, criterion: str) -> float | None:
+        if criterion == "total_price":
+            return self.total_cents
+        if criterion == "delivery_time":
+            return self.delivery_days[1] if self.delivery_days else None
+        if criterion == "seller_rating":
+            return self.seller_rating
+        value = self.attributes.get(criterion)
+        return value if type(value) in (int, float) else None
+
+
+def to_cents(euro: float | None) -> int | None:
+    return None if euro is None else int((Decimal(str(euro)) * 100).quantize(Decimal(1), ROUND_HALF_UP))
+
+
+def parse_delivery(text: str | None) -> tuple[int, int] | None:
+    """Händlertext aus Variante A in Werktage: "72h" -> (3, 3), "2-3 Tage" -> (2, 3).
+
+    Annahme wie in docs/fallstricke.md: Tage zählen wie Werktage, Stunden werden aufgerundet.
+    Nicht erkannte Texte ergeben None, also "unbekannt" statt einer geratenen Zahl.
+    """
+    match = re.fullmatch(r"(\d+)(?:\s*[-–]\s*(\d+))?\s*(h|stunden?|(?:werk)?tage?)", (text or "").strip().lower())
+    if not match:
+        return None
+    first, last = int(match[1]), int(match[2] or match[1])
+    if match[3].startswith(("h", "s")):
+        first, last = math.ceil(first / 24), math.ceil(last / 24)
+    return (first, last) if first <= last else None
+
+
+def normalize_offer(record: dict, details: dict) -> Offer:
+    if "delivery_time" in record:  # Variante A: Freitext
+        days = parse_delivery(record["delivery_time"])
+    else:  # Variante B: schon in Werktagen
+        low, high = record.get("delivery_days_min"), record.get("delivery_days_max")
+        days = None if low is None or high is None else (low, high)
+    return Offer(
+        offer_id=record["offer_id"], product_id=details["product_id"],
+        product_name=details.get("name") or details["product_id"], brand=details.get("brand"),
+        seller=record.get("seller"), price_cents=to_cents(record.get("price_eur")),
+        shipping_cents=to_cents(record.get("shipping_eur")), delivery_days=days,
+        seller_rating=record.get("seller_rating"),
+        in_stock={"in_stock": True, "out_of_stock": False}.get(record.get("availability")),
+        # Farbe und beigelegtes Kabel stehen am Angebot, technische Merkmale am Produkt.
+        attributes={**(details.get("attributes") or {}), **(record.get("attributes") or {})},
+    )
+
+
+# ---------------------------------------------------------------------------
+# Produkt erkennen
+# ---------------------------------------------------------------------------
+
+def _words(text: str | None) -> list[str]:
+    return re.findall(r"\w+", (text or "").lower())
+
+
+def match_products(policy: Policy, products: list[dict]) -> tuple[list[dict], str | None]:
+    """Wählt die zum genannten Modell und zur Marke passenden Produkte; dazu ggf. ein Hinweis.
+
+    Ein genauer Name gewinnt: "Travel 20" ist nicht "Travel 20 Pro".
+    """
+    if policy.brand:
+        products = [p for p in products if _words(p.get("brand")) == _words(policy.brand)]
+        if not products:
+            return [], f"Die Marke „{policy.brand}“ gibt es im Shop nicht."
+    if not policy.product_name:
+        return products, None
+
+    wanted = sorted(_words(policy.product_name))
+    exact = [p for p in products if wanted in (
+        sorted(_words(p["name"])), sorted(w for w in _words(p["name"]) if w not in _words(p.get("brand"))))]
+    partial = [p for p in products if set(wanted) <= set(_words(f"{p['name']} {p.get('brand') or ''}"))]
+    if exact:
+        others = [p["name"] for p in partial if p not in exact]
+        return exact, f"Ähnlich benannt, aber nicht gemeint: {', '.join(others)}." if others else None
+    if len(partial) > 1:
+        return partial, (f"„{policy.product_name}“ ist nicht eindeutig. Berücksichtigt wurden: "
+                         f"{', '.join(p['name'] for p in partial)}.")
+    if partial:
+        return partial, None
+    close = difflib.get_close_matches(policy.product_name, [p["name"] for p in products], n=2, cutoff=0.5)
+    hint = f" Ähnlich heißen: {', '.join(close)}." if close else ""
+    return [], f"Das Modell „{policy.product_name}“ gibt es im Shop nicht.{hint}"
+
+
+# ---------------------------------------------------------------------------
+# Harte Vorgaben prüfen
+# ---------------------------------------------------------------------------
+
+def _meets(condition: Condition, offer: Offer) -> tuple[bool, str]:
+    label, unit = LABELS[condition.attribute]
+    actual = offer.attributes.get(condition.attribute)
+    if actual is None:  # unbekannt ist weder 0 noch false
+        return False, f"{label}: keine Angabe"
+    if isinstance(condition.value, bool):
+        return actual is condition.value, f"{label}: {'ja' if actual else 'nein'}"
+    if isinstance(condition.value, str):
+        return str(actual).lower() == condition.value.lower(), f"{label}: {actual}"
+    ok = {"min": actual >= condition.value, "max": actual <= condition.value,
+          "equal": actual == condition.value}[condition.op]
+    return ok, f"{label}: {format_number(actual)}{' ' + unit if unit else ''}"
+
+
+def check_offer(offer: Offer, policy: Policy) -> tuple[list[str], list[str]]:
+    """Gibt (erfüllte, verletzte) Vorgaben als lesbare Sätze zurück."""
+    met, violated = [], []
+
+    def add(ok: bool, text: str) -> None:
+        (met if ok else violated).append(text)
+
+    add(offer.in_stock is True, {True: "lieferbar", False: "ausverkauft", None: "Verfügbarkeit: keine Angabe"}[offer.in_stock])
+    if policy.max_total_price_eur is not None:
+        limit, total = to_cents(policy.max_total_price_eur), offer.total_cents
+        if total is None:
+            add(False, "Gesamtpreis: keine Angabe")
+        else:
+            add(total <= limit, f"{format_euro(total)} inkl. Versand bei höchstens {format_euro(limit)}")
+    if policy.max_delivery_days is not None:
+        if offer.delivery_days is None:
+            add(False, "Lieferzeit: keine Angabe")
+        else:
+            add(offer.delivery_days[1] <= policy.max_delivery_days,
+                f"Lieferung in {format_days(offer.delivery_days)} bei höchstens {policy.max_delivery_days}")
+    if policy.min_seller_rating is not None:
+        if offer.seller_rating is None:
+            add(False, "Händlerbewertung: keine Angabe")
+        else:
+            add(offer.seller_rating >= policy.min_seller_rating,
+                f"Händlerbewertung {format_number(offer.seller_rating)} bei mindestens {format_number(policy.min_seller_rating)}")
+    for condition in policy.required:
+        ok, actual = _meets(condition, offer)
+        add(ok, f"{actual} (verlangt: {condition.text()})")
+    return met, violated
+
+
+# ---------------------------------------------------------------------------
+# Rangfolge
+# ---------------------------------------------------------------------------
+
+def _tie_break(offer: Offer) -> tuple:
+    # Gleichstand: Preis, dann Lieferzeit, dann Bewertung, zuletzt ID (damit das Ergebnis fest ist).
+    inf = math.inf
+    return (inf if offer.total_cents is None else offer.total_cents,
+            offer.delivery_days[1] if offer.delivery_days else inf,
+            -(offer.seller_rating or 0), offer.offer_id)
+
+
+def rank(offers: list[Offer], policy: Policy) -> list[tuple[float, Offer]]:
+    """Gewichtete Summe: je Kriterium 1 für den besten, 0 für den schlechtesten Wert im Feld.
+
+    Verglichen wird nur unter den Angeboten, die alle harten Vorgaben erfüllen.
+    Unbekannte Werte bekommen 0 Punkte.
+    """
+    total_weight = (sum(WEIGHTS[w] for _, w in policy.preferences) + sum(WEIGHTS[w] for _, w in policy.wishes)) or 1
+    scores = {offer.offer_id: 0.0 for offer in offers}
+    for criterion, weight in policy.preferences:
+        known = [offer.value(criterion) for offer in offers if offer.value(criterion) is not None]
+        if not known:
+            continue
+        low, high = min(known), max(known)
+        for offer in offers:
+            value = offer.value(criterion)
+            if value is None:
+                continue
+            share = 1.0 if high == low else (value - low) / (high - low)
+            if CRITERIA[criterion] and high != low:
+                share = 1 - share
+            scores[offer.offer_id] += share * WEIGHTS[weight]
+    for condition, weight in policy.wishes:
+        for offer in offers:
+            if _meets(condition, offer)[0]:
+                scores[offer.offer_id] += WEIGHTS[weight]
+    ranked = [(round(scores[offer.offer_id] / total_weight, 6), offer) for offer in offers]
+    return sorted(ranked, key=lambda item: (-item[0], _tie_break(item[1])))
+
+
+# ---------------------------------------------------------------------------
+# Formatierung
+# ---------------------------------------------------------------------------
+
+def format_euro(cents: int | None) -> str:
+    if cents is None:
+        return "keine Angabe"
+    return f"{cents // 100},{cents % 100:02d} €"
+
+
+def format_number(value: float) -> str:
+    if float(value).is_integer():
+        return f"{int(value):,}".replace(",", ".")
+    return f"{value:g}".replace(".", ",")
+
+
+def format_days(days: tuple[int, int] | None) -> str:
+    if days is None:
+        return "keine Angabe"
+    low, high = days
+    if low == high:
+        return f"{low} Werktag" if low == 1 else f"{low} Werktagen"
+    return f"{low} bis {high} Werktagen"
