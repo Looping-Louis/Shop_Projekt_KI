@@ -1,0 +1,206 @@
+# KI-Einkaufsagent
+
+Der Agent nimmt einen Kaufauftrag in natürlicher Sprache entgegen, fragt den Shop über MCP ab und empfiehlt ein Angebot oder sagt, dass keines passt. Start und Vorführung stehen in [demo.md](demo.md).
+
+## Vom Auftrag zur Empfehlung
+
+| Schritt | Wer | Was passiert |
+|---|---|---|
+| 1. Verstehen | Modell | Der Auftrag wird zu harten Vorgaben, Vorlieben und Unklarheiten (festes JSON-Schema). Das Programm warnt, wenn eine Zahl nicht im Auftrag steht. |
+| 2. Abrufen | Modell | Das Modell ruft die MCP-Tools des Shops auf, höchstens 8 Runden. |
+| 3. Vervollständigen | Programm | Es lädt über MCP nach, was für einen vollständigen Vergleich fehlt (nur Modus `code`). |
+| 4. Entscheiden | Programm | Es prüft alle Angebote gegen die harten Vorgaben und ordnet die passenden nach den Vorlieben. |
+| 5. Begründen | Modell | Es formuliert die Begründung. Das Programm gleicht sie mit den Daten ab. |
+
+| Datei | Aufgabe |
+|---|---|
+| [agent.py](../agent.py) | Ablauf, MCP-Client, Prompts, Ausgabe, Laufprotokoll |
+| [agent_policy.py](../agent_policy.py) | Vorgaben, Prüfung, Rangfolge. Ohne Modell und MCP testbar |
+| [agent_llm.py](../agent_llm.py) | Anbindung des Sprachmodells |
+
+**Shopdaten kommen nur über MCP.** Der Agent importiert nichts aus `catalog.py`, `mcp_tools.py`, `mcp_server.py` oder `app.py`, ein Test sichert das ab.
+
+## Entscheidungen
+
+**Das Programm entscheidet, das Modell versteht und erklärt.** Rechnen und Vergleichen macht das Programm fehlerfrei, kleine Sprachmodelle nicht (siehe [Ergebnisse](#ergebnisse)). Für die Forschungsfrage „Wer prüft die Vorgaben?“ lässt sich das umschalten:
+
+| `--mode` | Wer wählt | Wer prüft |
+|---|---|---|
+| `code` (Standard) | Programm | Programm |
+| `model+code` | Modell | Programm, nur harte Vorgaben und genannte Werte. Bei Fehlern ein zweiter Versuch |
+| `model` | Modell | niemand. Probleme stehen nur im Protokoll |
+
+In den beiden Modellmodi lädt das Programm keine fehlenden Angebote nach. So bleibt sichtbar, was das Modell allein schafft.
+
+**Der Begründungstext wird geprüft.** Verworfen wird ein Text mit Zahlen, die nicht in den Daten stehen, mit einem falschen „günstigste“ oder „schnellste“ oder mit Tagesabständen („zwei Tage länger“), weil die Modelle dabei Abstand und Richtung verwechseln. Das Modell bekommt einmal eine Rückmeldung. Danach erscheint ein Text aus dem Programm, der als solcher gekennzeichnet ist.
+
+**Drei getrennte Ergebnisse:** Empfehlung, kein passendes Angebot (mit den knappsten Alternativen) und technischer Fehler (mit Stelle, Exit-Code 2).
+
+**Lokales Modell als Standard.** Es kostet nichts, braucht kein Internet und liefert mit festem Seed ähnliche Läufe. Andere Anbieter mit OpenAI-kompatibler Schnittstelle sind über Umgebungsvariablen einstellbar.
+
+## Bewertungsregeln
+
+Diese Regeln muss die Sollrechnung der Versuche teilen, sonst weichen Soll und Agent aus Definitionsgründen ab.
+
+- Gesamtpreis = Artikelpreis + Versand, gerechnet in Cent. Der Höchstpreis gilt inklusive Versand.
+- Für die Frist zählt die **späteste** Lieferung: „2-3 Tage“ sind 3. „Tage“ gelten wie „Werktage“, Stunden werden auf ganze Tage aufgerundet (72h = 3). Das entspricht Variante B.
+- Unbekannt heißt nicht erfüllt. `0` und `false` sind dagegen bekannte Werte.
+- Nur lieferbare Angebote kommen infrage.
+- Technische Merkmale stehen am Produkt, Farbe und beigelegtes Kabel am Angebot.
+- Vorlieben ergeben eine gewichtete Summe: hoch 3, mittel 2, niedrig 1. Je Kriterium bekommt das beste passende Angebot 1 Punkt, das schlechteste 0, dazwischen linear.
+- Ohne Vorliebe zählt der Gesamtpreis. Die Ausgabe nennt diese Annahme.
+- Gleichstand: Gesamtpreis, Lieferzeit, Händlerbewertung, `offer_id`.
+- Ein genauer Modellname gewinnt: „Travel 20“ ist nicht „Travel 20 Pro“.
+
+## Testreihen (für Person 5)
+
+```sh
+export CATALOG_SOURCE=json
+.venv/bin/python agent.py --orders auftraege.json --repeat 3 --variant A --mode code --model qwen3.5:9b
+```
+
+Die Datei ist eine JSON-Liste. `expected_offer_id` ist optional, `null` steht für „kein passendes Angebot“. Das Soll geht nie an den Agenten.
+
+```json
+[{"id": "preis", "order": "Ich möchte …", "expected_offer_id": "PB-006-A1"}]
+```
+
+Jeder Lauf ergibt eine Datei in `laeufe/` (steht in `.gitignore`):
+
+| Feld | Inhalt |
+|---|---|
+| `order_id`, `order`, `started_at` | Auftrag und Zeitpunkt |
+| `settings`, `versions` | Variante, Modus, Modell, Temperatur, Seed, Versionen. Kein Schlüssel |
+| `policy_raw`, `policy` | Vorgaben wie vom Modell geliefert und nach der Prüfung |
+| `tool_calls` | alle MCP-Aufrufe mit Argumenten, Antwort, Dauer und `caller` (`model` oder `code`) |
+| `evaluation` | Modus `code`: Rangfolge mit Punkten, ausgeschlossene Angebote mit Gründen |
+| `attempts` | Modellmodi: jede Wahl des Modells mit gefundenen Problemen |
+| `result` | `status` (`empfehlung`, `kein_passendes_angebot`, `pruefung_nicht_bestanden`, `technischer_fehler`) und Angebot |
+| `answer` | Begründung, `source` (`model` oder `code`), verworfene Texte |
+| `llm_calls`, `seconds`, `error` | Dauer und Tokenzahl je Modellaufruf, Gesamtdauer, Fehlerstelle |
+
+Für die Auswertung wichtig: Im Modus `code` sagt ein richtiges Ergebnis nichts darüber, ob das Modell die Daten selbst abgerufen hat. Das zeigt nur `caller`.
+
+Die fünf Aufträge in [demo/auftraege.json](../demo/auftraege.json) wurden zum Entwickeln der Prompts benutzt. Sie ersetzen den unabhängigen Testsatz nicht.
+
+## Konfiguration
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `LLM_BASE_URL` | `http://127.0.0.1:11434/v1` | Adresse des Modellanbieters |
+| `LLM_MODEL` | `qwen3.5:9b` | Modell, auch über `--model` |
+| `LLM_API_KEY` | leer | nur für kommerzielle Anbieter, nie ins Repo |
+| `LLM_TEMPERATURE`, `LLM_SEED` | `0`, `7` | leer = nicht senden |
+| `LLM_REASONING_EFFORT` | `none` | schaltet den Denkmodus aus, leer = nicht senden |
+| `LLM_TIMEOUT` | `180` | Sekunden je Anfrage |
+| `SHOP_URL` | `http://127.0.0.1:5001` | Adresse für die Shop-Links |
+
+Der Agent startet den MCP-Server selbst über stdio und gibt ihm nur `CATALOG_*` und `MONGODB_*` weiter, nicht den Modellschlüssel. Mit `--mcp-url http://127.0.0.1:8000/mcp` nutzt er einen laufenden HTTP-Server. `--variant` muss dann zum Server passen.
+
+### OpenAI statt Ollama
+
+```sh
+read -s LLM_API_KEY; export LLM_API_KEY      # Eingabe bleibt unsichtbar und landet nicht im Verlauf
+export LLM_BASE_URL=https://api.openai.com/v1 LLM_REASONING_EFFORT=
+.venv/bin/python agent.py --model gpt-4o-mini "…"
+.venv/bin/python agent.py --model gpt-4o-mini --variant B --orders demo/auftraege.json   # alle fünf Aufträge
+```
+
+Die fünf Demo-Aufträge brauchten zusammen 47.679 Token Eingabe und 1.498 Token Ausgabe. Das sind rund 0,8 US-Cent bei 0,15 $ und 0,60 $ je 1 Mio. Token (Listenpreise, Dezember 2026). Auftrag und Katalogdaten gehen dabei an den Anbieter. Ergebnisse: [Stichprobe mit gpt-4o-mini](#stichprobe-mit-gpt-4o-mini).
+
+## Ergebnisse
+
+Gemessen am 12. und 13.12.2026 mit den fünf Aufträgen aus [demo/auftraege.json](../demo/auftraege.json). Das Sprachmodell, der MCP-Server (stdio) und der Katalog (`data/catalog.json`) waren echt. Das Soll wurde vorher unabhängig vom Agenten berechnet und nicht angepasst.
+
+**Umgebung:** Apple M4, 24 GB, macOS 27. Python 3.12.16, mcp 2.3.0, openai 3.68.0, Ollama 0.40.21, Kontext 16.384 Token, Temperatur 0, Seed 7, Denkmodus aus.
+
+### Wer entscheidet? Läufe mit richtigem Ergebnis
+
+| Modell | Variante | `code` | `model+code` | `model` |
+|---|---|---|---|---|
+| qwen3.5:9b | A | 15 von 15 | 5 von 5 | 4 von 5 |
+| qwen3.5:9b | B | 15 von 15 | 4 von 5 | 4 von 5 |
+| llama3.1:8b | A | 15 von 15 | 1 von 5 | 0 von 5 |
+| llama3.1:8b | B | 15 von 15 | 1 von 5 | 0 von 5 |
+
+`code` lief mit drei Wiederholungen je Auftrag, die beiden anderen Modi nur einmal. Das sind Hinweise und keine belastbaren Quoten, erst recht nicht für einen Vergleich von A und B.
+
+Nach dieser Reihe wurde nur noch die Prüfung der Begründungstexte geändert (Prompt und Abgleich), nicht Verstehen, Abruf oder Auswahl. Mit der endgültigen Prüfung liefen danach alle fünf Aufträge noch einmal mit Qwen auf A und B: 10 von 10 richtig, alle Begründungen von Hand gelesen und inhaltlich richtig.
+
+### Stichprobe mit gpt-4o-mini
+
+Am 13.12.2026 liefen die fünf Aufträge je einmal mit dem kommerziellen Modell `gpt-4o-mini`: Variante B, Modus `code`, `CATALOG_SOURCE=json`, Temperatur 0, Seed 7. Alle fünf Ergebnisse entsprachen dem Soll, technische Fehler gab es keine.
+
+| Auftrag | Ergebnis | Dauer | MCP-Aufrufe vom Modell | MCP-Aufrufe vom Programm |
+|---|---|---|---|---|
+| preis | PB-006-A1 | 10,7 s | 4 | 1 |
+| lieferzeit | PB-006-A3 | 9,4 s | 4 | 1 |
+| unerfuellbar | kein passendes Angebot | 7,5 s | 3 | 2 |
+| versandfalle | PB-005-A2 | 9,2 s | 5 | 24 |
+| freie_suche | PB-009-A2 | 10,2 s | 7 | 24 |
+
+- **Verstehen und Begründen:** Alle Vorgaben wurden richtig erkannt. Die fünf Begründungen sind von Hand gelesen, inhaltlich richtig und brauchten keinen zweiten Versuch.
+- **Abruf:** Alle 23 Tool-Aufrufe des Modells waren gültig. Anders als Llama rief es in jedem Lauf selbst `get_offers` auf.
+- **„freie_suche“ gelang nur dank des Programms.** Das Modell bekam das richtige Produkt PB-009 nie zu sehen (siehe nächster Abschnitt).
+
+Das richtige Ergebnis ist also eine Leistung von Modell und Programm zusammen. Für einen Vergleich mit Qwen und Llama reicht ein Lauf je Auftrag nicht, außerdem fehlen Variante A und die beiden Modellmodi.
+
+### Wo Fehler entstanden
+
+| Stelle | Beobachtung | Folge |
+|---|---|---|
+| Verstehen | Llama erfand ohne Beispiel im Prompt bis zu neun Pflichtmerkmale und meldete fälschlich „kein passendes Angebot“ | Beispiel ergänzt. Danach wurden die fünf Aufträge richtig gelesen, ein freier Zusatzauftrag aber weiterhin nicht |
+| Abruf | Llama rief `get_product_details` mit einer Liste `product_ids` auf und wiederholte den Fehler siebenmal | Hinweis im Prompt, der Fehler trat nicht mehr auf |
+| Abruf | Llama rief in keinem Lauf der Reihe selbst `get_offers` auf | im Modus `code` lädt das Programm nach, in den Modellmodi fehlen die Angebote |
+| Abruf | `gpt-4o-mini` suchte bei „freie_suche“ nach „Powerbank 20000mAh 65W USB-C“ und bekam 10 der 13 Produkte, PB-009 war nicht dabei. Die drei Produkte, die es danach prüfte, hatten kein passendes Angebot | im Modus `code` lädt das Programm alle Produkte nach und findet PB-009-A2. In den Modellmodi hätte das richtige Angebot gefehlt |
+| Auswahl | Ohne Angebotsdaten erfand Llama Angebote („O-001“, 24,99 €) | `model+code` erkennt das, `model` gibt sie aus |
+| Auswahl | Qwen wählte (B, „preis“) 24,80 € als „günstigstes“ Angebot, obwohl 23,90 € in derselben Antwort stand | `model+code` erkennt das nicht, weil alle harten Vorgaben erfüllt sind |
+| Auswahl | Qwen wählte (A, „freie_suche“, Modus `model`) 41,90 € statt 39,80 € und begründete das mit der schnelleren Lieferung | verlangt war „möglichst günstig“ |
+| Begründung | Qwen schrieb „das günstigste … 24,80 €“, „drei Werktage länger“ (richtig: zwei) und „die einzige Variante“ (richtig: eine von drei) | Prüfung und zweiter Versuch ergänzt |
+
+Im Modus `model+code` kam Llama beim unerfüllbaren Auftrag nur zufällig zum richtigen Ergebnis: Die erste Wahl war ein erfundenes Angebot, die zweite „kein passendes Angebot“.
+
+### Laufzeiten
+
+Mit Qwen am Netzteil, jeweils erster Lauf und Wiederholungen. Wiederholungen sind schneller, weil Ollama den Anfang der Eingabe zwischenspeichert.
+
+| Auftrag | Variante B | Variante A |
+|---|---|---|
+| Modell genannt (Demo 1 bis 3) | 17 bis 54 s | 27 bis 74 s |
+| freie Suche über alle Produkte | 61 bis 117 s | 72 bis 166 s |
+
+Mit `gpt-4o-mini` dauerten alle fünf Aufträge 7,5 bis 10,7 s (Variante B, je ein Lauf). Diese Zeiten hängen von der Internetverbindung und vom Anbieter ab.
+
+### Weitere Prüfungen
+
+| Prüfung | Ergebnis |
+|---|---|
+| Automatische Tests: 77, davon 40 für den Agenten (simuliertes Modell, echter MCP-Server in A und B) | alle bestanden |
+| HTTP-Verbindung (`--mcp-url`), je ein Auftrag mit A und B | richtiges Ergebnis |
+| Dialog mit zwei Aufträgen nacheinander | beide bearbeitet, sauber beendet |
+| Vier empfohlene Angebote gegen die Shop-Seite | Preis, Versand, Gesamtpreis, Lieferzeit und Bewertung gleich |
+| MCP-Server (Variante B) mit MongoDB Atlas: `search_products("Powerbank")` | Zugriff funktioniert, kein Fehler, 10 Treffer wie mit der lokalen Datei |
+| Ganzer Katalog in Atlas gegen `data/catalog.json` (13.12.2026) | **veraltet:** Atlas 12 Produkte und 36 Angebote, lokal 13 und 38. Alle 13 Produkte weichen ab, siehe unten |
+| MCP-Server nicht erreichbar, Modellserver aus, Modell fehlt, Zeitlimit, ungültige Einstellung | verständliche Meldung, Exit-Code 2 |
+
+**Atlas enthält einen alten Katalog.** Umfang und Abweichungen passen genau zur ersten Fassung von `data/catalog.json` (Commit c78a77b). Vermutlich wurde Atlas nach der Erweiterung vom 12.12.2026 nicht aktualisiert. In dieser ersten Fassung fehlt bei allen 36 Angeboten die Verfügbarkeit. Weil der Agent nur nachweislich lieferbare Angebote empfiehlt, findet er damit bei allen fünf Demo-Aufträgen kein passendes Angebot. Das ist mit der alten Datei nachgerechnet und kein Lauf gegen Atlas. Die Produktsuche allein zeigte das nicht, denn ihre 10 Treffer sind in beiden Fassungen gleich.
+
+Nicht geprüft: der Agent mit MongoDB Atlas, `gpt-4o-mini` mit Variante A und in den Modellmodi, Windows und Linux.
+
+## Grenzen
+
+- **Ausgelassene Wünsche bemerkt das Programm nicht.** Es warnt bei erfundenen Zahlen, aber nicht, wenn das Modell einen Teil des Auftrags überliest. Beispiel: Aus „am liebsten unter 200 Gramm“ wird nur „leicht“, aus „vom gut bewerteten Händler“ wird bei Qwen nichts. Deshalb zeigt die Ausgabe die erkannten Vorgaben vor dem Ergebnis.
+- **Erfundene Vorgaben werden nicht entfernt.** Eine Zahl, die nicht im Auftrag steht, erzeugt einen Hinweis, gilt aber trotzdem. Bei erfundenen Farben oder Ausstattungen gibt es keinen Hinweis.
+- **Die Textprüfung ist nicht vollständig.** Eine richtige Zahl beim falschen Angebot fällt nicht auf. Die Werte über der Begründung kommen deshalb immer direkt aus der Tool-Antwort.
+- **`model+code` prüft nicht, ob es ein besseres Angebot gibt**, und glaubt dem Modell ein „kein passendes Angebot“, auch wenn es nie Angebote abgerufen hat.
+- **Kontextgröße.** Eine freie Suche über alle 13 Produkte brauchte bis zu 12.311 von 16.384 Token. Ein deutlich größerer Katalog braucht mehr Kontext oder eine engere Suche. Außerdem liefert `search_products` höchstens 50 Produkte, ohne die Angabe `max_results` sogar nur 10. Die Antwort sagt nicht, dass Treffer weggelassen wurden.
+
+## Offene Punkte im Team
+
+| Thema | Mit wem |
+|---|---|
+| MongoDB Atlas enthält einen alten Katalog und muss mit `data/catalog.json` aktualisiert werden. Das ändert auch die Website auf Render. Bis dahin den Agenten mit `CATALOG_SOURCE=json` starten, so liefen auch alle Messungen | Person 1, 2, 3 |
+| `search_products` meldet nicht, wenn die Trefferliste gekürzt ist. Ein Feld mit der Gesamtzahl der Treffer würde helfen, ändert aber die Schnittstelle und muss vor der Messreihe entschieden sein | Person 3, 5 |
+| Shop-Tests schlagen fehl, wenn `CATALOG_SOURCE=json` gesetzt ist (14 Tests) | Person 2 |
+| Bewertungsregeln für die Sollrechnung abstimmen, 20 Aufträge für den Testsatz | Person 5 |
+| Zusätzliche Forschungsfragen: Projektbeschreibung und Teamplan nennen mindestens eine, die Folien mindestens zwei | alle |

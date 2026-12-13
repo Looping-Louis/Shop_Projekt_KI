@@ -1,0 +1,396 @@
+"""Tests für den Einkaufsagenten.
+
+Das Sprachmodell ist hier simuliert (FakeLlm), der MCP-Server ist echt und läuft in beiden
+Varianten auf data/catalog.json. Geprüft werden also Regeln, Ablauf und Fehlerwege, nicht die
+Qualität eines Modells. Läufe mit echtem Modell stehen in docs/agent.md.
+"""
+
+import ast
+import asyncio
+import contextlib
+import io
+import json
+import logging
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import agent
+import agent_policy as rules
+from agent_llm import Llm, LlmError, LlmSettings
+from mcp_server import build_server
+
+ROOT = Path(agent.__file__).resolve().parent
+
+
+def raw_policy(**changes) -> dict:
+    data = {"product_name": None, "brand": None, "max_total_price_eur": None, "max_delivery_days": None,
+            "min_seller_rating": None, "required_attributes": [], "preferences": [], "wished_attributes": [],
+            "uncheckable_requirements": [], "ambiguities": []}
+    return {**data, **changes}
+
+
+def prefer(criterion: str, weight: str = "hoch") -> list[dict]:
+    return [{"criterion": criterion, "weight": weight}]
+
+
+def offer(offer_id="X-A1", price=1000, shipping=0, days=(2, 2), rating=4.5, stock=True, **attributes) -> rules.Offer:
+    return rules.Offer(offer_id, "X", "Testbank", "Marke", "Händler", price, shipping, days, rating, stock, attributes)
+
+
+class FakeLlm:
+    """Spielt vorgegebene Antworten ab. tool_rounds: je Runde eine Liste (Tool, Argumente)."""
+
+    def __init__(self, policy: dict, tool_rounds=(), text="Das Angebot passt.", decisions=()):
+        self.settings = LlmSettings("fake", "fake", 0, None, None, 1)
+        self.calls: list[dict] = []
+        self.seen: list[tuple[str, list]] = []
+        self.policy, self.tool_rounds = policy, list(tool_rounds)
+        self.text, self.decisions = text, list(decisions)
+
+    async def chat(self, phase, messages, tools=None, schema=None):
+        self.seen.append((phase, messages))
+        self.calls.append({"phase": phase, "seconds": 0, "prompt_tokens": 1, "completion_tokens": 1, "finish_reason": "stop"})
+        if phase == "abrufen" and self.tool_rounds:
+            return SimpleNamespace(content="", tool_calls=[
+                SimpleNamespace(id=f"c{i}", function=SimpleNamespace(
+                    name=name, arguments=args if isinstance(args, str) else json.dumps(args)))
+                for i, (name, args) in enumerate(self.tool_rounds.pop(0))])
+        return SimpleNamespace(content="FERTIG" if phase == "abrufen" else self.text, tool_calls=None)
+
+    async def chat_json(self, phase, messages, schema):
+        self.seen.append((phase, messages))
+        if phase == "verstehen":
+            return self.policy
+        return self.decisions.pop(0)
+
+
+class PolicyTest(unittest.TestCase):
+    def test_delivery_text(self):
+        cases = {"72h": (3, 3), "24h": (1, 1), "25 h": (2, 2), "2-3 Tage": (2, 3), "3–5 Werktage": (3, 5),
+                 "1 Werktag": (1, 1), "48 Stunden": (2, 2), "bald": None, "5-2 Tage": None, "": None, None: None}
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(rules.parse_delivery(text), expected)
+
+    def test_numbers_in_german_text(self):
+        self.assertEqual(rules.numbers_in("20.000 mAh für 23,90 € statt 24.80"), {20000, 23.9, 24.8})
+
+    def test_unknown_zero_and_false_are_different(self):
+        wireless = rules.Condition("wireless_output_w", "max", 0)
+        cable = rules.Condition("integrated_usb_c_cable", "equal", False)
+        policy = rules.Policy(required=[wireless, cable])
+        self.assertEqual(rules.check_offer(offer(wireless_output_w=0, integrated_usb_c_cable=False), policy)[1], [])
+        violated = rules.check_offer(offer(), policy)[1]
+        self.assertEqual(len(violated), 2)
+        self.assertTrue(all("keine Angabe" in text for text in violated))
+
+    def test_unknown_price_delivery_stock_do_not_pass(self):
+        policy = rules.Policy(max_total_price_eur=50, max_delivery_days=5)
+        violated = rules.check_offer(offer(shipping=None, days=None, stock=None), policy)[1]
+        self.assertEqual(len(violated), 3)
+
+    def test_limits_are_inclusive_and_use_latest_delivery(self):
+        policy = rules.Policy(max_total_price_eur=23.9, max_delivery_days=3)
+        self.assertEqual(rules.check_offer(offer(price=2000, shipping=390, days=(2, 3)), policy)[1], [])
+        self.assertTrue(rules.check_offer(offer(price=2000, shipping=391), policy)[1])
+        self.assertTrue(rules.check_offer(offer(days=(2, 4)), policy)[1])
+
+    def test_weights_change_the_winner(self):
+        cheap, fast = offer("cheap", 2000, days=(4, 4)), offer("fast", 2500, days=(1, 1))
+        by_price = rules.Policy(preferences=[("total_price", "hoch"), ("delivery_time", "niedrig")])
+        by_speed = rules.Policy(preferences=[("total_price", "niedrig"), ("delivery_time", "hoch")])
+        self.assertEqual(rules.rank([fast, cheap], by_price)[0][1].offer_id, "cheap")
+        self.assertEqual(rules.rank([cheap, fast], by_speed)[0][1].offer_id, "fast")
+
+    def test_tie_is_broken_by_delivery_then_rating_then_id(self):
+        policy = rules.Policy(preferences=[("total_price", "hoch")])
+        slow, fast, good = offer("a", days=(3, 3)), offer("c", days=(1, 1)), offer("b", days=(1, 1), rating=4.9)
+        self.assertEqual([o.offer_id for _, o in rules.rank([slow, fast, good], policy)], ["b", "c", "a"])
+
+    def test_wish_influences_order_only(self):
+        wish = (rules.Condition("color", "equal", "schwarz"), "hoch")
+        policy = rules.Policy(wishes=[wish])
+        ranked = rules.rank([offer("blau", 1000, color="Blau"), offer("schwarz", 2000, color="Schwarz")], policy)
+        self.assertEqual([o.offer_id for _, o in ranked], ["schwarz", "blau"])
+
+    def test_similar_names(self):
+        products = [{"product_id": i, "name": n, "brand": "Teralume"} for i, n in
+                    (("7", "Teralume Travel 20"), ("8", "Teralume Travel 20 Pro"))]
+
+        def ids(name):
+            matches, hint = rules.match_products(rules.Policy(product_name=name), products)
+            return [p["product_id"] for p in matches], hint
+
+        self.assertEqual(ids("Travel 20")[0], ["7"])
+        self.assertEqual(ids("Teralume Travel 20 Pro")[0], ["8"])
+        matches, hint = ids("Travel")
+        self.assertEqual(matches, ["7", "8"])
+        self.assertIn("nicht eindeutig", hint)
+        matches, hint = ids("Travel 30")
+        self.assertEqual(matches, [])
+        self.assertIn("gibt es im Shop nicht", hint)
+
+    def test_read_policy_flags_invented_numbers_and_defaults(self):
+        policy = rules.read_policy(raw_policy(product_name="Powerbank", max_total_price_eur=30, max_delivery_days=4),
+                                   "Eine Powerbank in vier Tagen")
+        self.assertIsNone(policy.product_name)
+        self.assertEqual(policy.preferences, [("total_price", "hoch")])
+        text = " ".join(policy.assumptions)
+        self.assertIn("Höchstpreis 30", text)
+        self.assertNotIn("Lieferfrist", text)
+
+    def test_wrong_value_types_are_reported_not_guessed(self):
+        policy = rules.read_policy(raw_policy(required_attributes=[
+            {"attribute": "capacity_mah", "op": "min", "value": "20.000 mAh"},
+            {"attribute": "integrated_usb_c_cable", "op": "equal", "value": "ja"},
+            {"attribute": "color", "op": "equal", "value": 3}]), "20.000 mAh mit festem Kabel")
+        self.assertEqual([c.value for c in policy.required], [20000, True])
+        self.assertIn("nicht auswertbar", " ".join(policy.assumptions))
+
+
+class AgentTestCase(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        env = patch.dict(os.environ, {"CATALOG_SOURCE": "json"})
+        env.start()
+        self.addCleanup(env.stop)
+        logging.disable(logging.CRITICAL)
+        self.addCleanup(logging.disable, logging.NOTSET)
+
+    async def run_agent(self, llm, variant="B", mode="code", order="Testauftrag", **options) -> dict:
+        run = await agent.run_order(order, llm, build_server(variant), variant=variant, mode=mode, **options)
+        json.dumps(run)  # das Protokoll muss speicherbar sein
+        return run
+
+
+class CodeModeTest(AgentTestCase):
+    """Beide Varianten müssen trotz verschiedener Rohdaten dasselbe Ergebnis liefern."""
+
+    async def check(self, policy: dict, expected: str | None) -> list[dict]:
+        runs = []
+        for variant in ("A", "B"):
+            with self.subTest(variant=variant):
+                run = await self.run_agent(FakeLlm(policy), variant)
+                self.assertIsNone(run["error"])
+                result = run["result"]
+                self.assertEqual(result["offer"]["offer_id"] if result["offer"] else None, expected)
+                self.assertEqual(result["status"], agent.RECOMMENDATION if expected else agent.NO_MATCH)
+                runs.append(run)
+        self.assertEqual(runs[0]["evaluation"], runs[1]["evaluation"])
+        return runs
+
+    async def test_price_priority(self):
+        await self.check(raw_policy(product_name="Nuvora Slim 10", max_total_price_eur=27, max_delivery_days=4,
+                                    preferences=prefer("total_price")), "PB-006-A1")
+
+    async def test_delivery_priority(self):
+        await self.check(raw_policy(product_name="Nuvora Slim 10", max_total_price_eur=27, max_delivery_days=4,
+                                    preferences=prefer("delivery_time")), "PB-006-A3")
+
+    async def test_unsatisfiable_names_nearest_offer(self):
+        runs = await self.check(raw_policy(product_name="Nuvora Slim 10", max_total_price_eur=24, max_delivery_days=1), None)
+        self.assertEqual({e["offer_id"] for e in runs[0]["evaluation"]["excluded"]}, {"PB-006-A1", "PB-006-A2", "PB-006-A3"})
+
+    async def test_shipping_trap(self):
+        await self.check(raw_policy(required_attributes=[{"attribute": "wireless_output_w", "op": "min", "value": 15}],
+                                    preferences=prefer("total_price")), "PB-005-A2")
+
+    async def test_sold_out_cheapest_is_skipped(self):
+        await self.check(raw_policy(product_name="Fennvolt Work 20", preferences=prefer("total_price")), "PB-009-A2")
+
+    async def test_delivery_range_counts_latest_day(self):
+        await self.check(raw_policy(product_name="Travel 20", max_delivery_days=2), "PB-007-A4")
+
+    async def test_attribute_on_offer_level(self):
+        await self.check(raw_policy(product_name="PicoPort Mini 10 Plus", required_attributes=[
+            {"attribute": "color", "op": "equal", "value": "schwarz"}]), "PB-003-A2")
+
+    async def test_product_without_offers_and_all_sold_out(self):
+        await self.check(raw_policy(product_name="Nuvora Magnet 10 Pro"), None)
+        runs = await self.check(raw_policy(product_name="Nuvora Magnet 5"), None)
+        self.assertIn("ausverkauft", runs[0]["evaluation"]["excluded"][0]["violated"])
+
+    async def test_unknown_model_is_not_replaced(self):
+        runs = await self.check(raw_policy(product_name="Nuvora Slim 50"), None)
+        self.assertIn("gibt es im Shop nicht", runs[0]["result"]["hint"])
+
+
+class FlowTest(AgentTestCase):
+    policy = raw_policy(product_name="Nuvora Slim 10", preferences=prefer("total_price"))
+
+    async def test_model_calls_are_reused_and_callers_logged(self):
+        llm = FakeLlm(self.policy, [[("search_products", {"query": "Slim 10"})],
+                                    [("get_product_details", {"product_id": "PB-006"}), ("get_offers", {"product_id": "PB-006"})]])
+        run = await self.run_agent(llm)
+        self.assertEqual([(c["caller"], c["tool"]) for c in run["tool_calls"]],
+                         [("model", "search_products"), ("model", "get_product_details"), ("model", "get_offers"),
+                          ("code", "search_products")])
+
+    async def test_filtered_answer_is_completed(self):
+        llm = FakeLlm(self.policy, [[("get_offers", {"product_id": "PB-006", "max_total_price_eur": 5})]])
+        run = await self.run_agent(llm, "B")
+        self.assertEqual(run["result"]["offer"]["offer_id"], "PB-006-A1")
+        self.assertIn(("code", "get_offers"), [(c["caller"], c["tool"]) for c in run["tool_calls"]])
+
+    async def test_bad_tool_calls_go_back_to_the_model(self):
+        llm = FakeLlm(self.policy, [[("get_offers", "kein json"), ("gibt_es_nicht", {}), ("get_offers", {"product_id": "PB-999"})],
+                                    [("search_products", {"query": "Slim 10"})]])
+        run = await self.run_agent(llm)
+        self.assertEqual([c["ok"] for c in run["tool_calls"]][:4], [False, False, False, True])
+        self.assertEqual(run["result"]["offer"]["offer_id"], "PB-006-A1")
+
+    async def test_round_limit(self):
+        llm = FakeLlm(self.policy, [[("search_products", {"query": "x"})]] * 20)
+        run = await self.run_agent(llm, max_rounds=3)
+        self.assertEqual(sum(c["caller"] == "model" for c in run["tool_calls"]), 3)
+
+    async def test_invented_number_in_explanation_is_replaced(self):
+        run = await self.run_agent(FakeLlm(self.policy, text="Nur 19,99 € inklusive Versand!"))
+        self.assertEqual(run["answer"]["source"], "code")
+        self.assertEqual(run["answer"]["rejected"][0]["unsupported_numbers"], [19.99])
+        self.assertIn("23,90 €", run["answer"]["text"])
+        run = await self.run_agent(FakeLlm(self.policy, text="Es kostet 23,90 € und kommt in 3 Werktagen."))
+        self.assertEqual(run["answer"]["source"], "model")
+        run = await self.run_agent(FakeLlm(self.policy, text="Es kostet 23,90 € und kommt in sieben Werktagen."))
+        self.assertEqual(run["answer"]["rejected"][0]["unsupported_numbers"], [7])
+
+    async def test_price_gap_is_given_to_the_model(self):
+        run = await self.run_agent(FakeLlm(self.policy, text="Das sind 0,90 € weniger als beim nächsten Angebot."))
+        self.assertEqual(run["answer"]["source"], "model")
+        self.assertIsNone(agent.price_gap([{"total_cents": 100}, {"total_cents": None}]))
+
+    async def test_wrong_superlative_is_replaced(self):
+        # So formuliert von qwen3.5:9b in einem echten Lauf. Am günstigsten ist Stromregal mit 23,90 €.
+        policy = {**self.policy, "max_total_price_eur": 24, "max_delivery_days": 1}
+        run = await self.run_agent(FakeLlm(policy, text="Das günstigste Produkt von Voltversand kostet insgesamt 24,80 €."))
+        self.assertEqual(run["result"]["status"], "kein_passendes_angebot")
+        self.assertEqual((run["answer"]["source"], len(run["answer"]["rejected"][0]["wrong_claims"])), ("code", 1))
+        run = await self.run_agent(FakeLlm(policy, text="Am günstigsten ist Stromregal mit 23,90 €. Am schnellsten "
+                                                        "liefert Ladepunkt Direkt in einem Werktag."))
+        self.assertEqual(run["answer"]["source"], "model")
+
+    async def test_day_comparisons_are_not_accepted(self):
+        # Aus echten Läufen von qwen3.5:9b: falscher Abstand (3 statt 1 sind zwei Tage) und falsche Richtung.
+        for text in ("Stromregal ist günstiger, braucht aber drei Werktage länger.", "Der Preis ist niedriger bei nur einem Tag längerer Lieferzeit."):
+            run = await self.run_agent(FakeLlm(self.policy, text=text))
+            self.assertEqual((run["answer"]["source"], len(run["answer"]["rejected"])), ("code", 2))
+
+    async def test_wrong_uniqueness_gets_a_second_try(self):
+        # Aus echten Läufen von qwen3.5:9b: Alle drei Angebote halten die Frist ein.
+        texts = ["Dies ist die einzige Variante, die Ihre Vorgabe erfüllt.", "Das Angebot passt."]
+        llm = FakeLlm(self.policy)
+        original = llm.chat
+
+        async def chat(phase, *args, **kwargs):
+            if phase == "begruenden":
+                llm.text = texts.pop(0)
+            return await original(phase, *args, **kwargs)
+
+        llm.chat = chat
+        run = await self.run_agent(llm)
+        self.assertEqual((run["answer"]["source"], run["answer"]["text"]), ("model", "Das Angebot passt."))
+        self.assertIn("3 Angebote", run["answer"]["rejected"][0]["wrong_claims"][0])
+        self.assertEqual(agent.wrong_uniqueness("Es ist das einzige passende Angebot.", 1), [])
+
+    def test_deadline_is_not_mistaken_for_a_delivery_time(self):
+        best = {"guenstigstes": None, "schnellstes": {"delivery_days_max": 1}}
+        text = "Das ist das schnellste Angebot innerhalb von vier Werktagen."
+        self.assertEqual(agent.wrong_superlatives(text, best, 4), [])
+        self.assertEqual(len(agent.wrong_superlatives("Am schnellsten ist Voltversand in vier Werktagen.", best, 4)), 1)
+
+
+class ModelModesTest(AgentTestCase):
+    policy = raw_policy(product_name="Nuvora Magnet 10", max_total_price_eur=35, preferences=prefer("total_price"))
+    fetch = [[("search_products", {"query": "Magnet 10"}), ("get_product_details", {"product_id": "PB-005"}),
+              ("get_offers", {"product_id": "PB-005"})]]
+    wrong = {"result": "recommendation", "offer_id": "PB-005-A4", "total_price_eur": 24.9, "delivery_days_max": 7, "explanation": "x"}
+    right = {"result": "recommendation", "offer_id": "PB-005-A2", "total_price_eur": 32.9, "delivery_days_max": 3, "explanation": "y"}
+
+    async def test_model_mode_keeps_wrong_choice_but_logs_problems(self):
+        run = await self.run_agent(FakeLlm(self.policy, self.fetch, decisions=[self.wrong]), "A", "model")
+        self.assertEqual(run["result"]["offer"]["offer_id"], "PB-005-A4")
+        self.assertEqual(len(run["attempts"][0]["problems"]), 2)  # über Budget, falscher Gesamtpreis
+        self.assertTrue(all(call["caller"] == "model" for call in run["tool_calls"]))
+        self.assertIn("nicht vom Programm geprüft", "\n".join(agent.result_lines(run, "http://shop")))
+
+    async def test_checked_mode_gives_one_second_chance(self):
+        llm = FakeLlm(self.policy, self.fetch, decisions=[self.wrong, self.right])
+        run = await self.run_agent(llm, "A", "model+code")
+        self.assertEqual((run["result"]["status"], run["result"]["offer"]["offer_id"]), (agent.RECOMMENDATION, "PB-005-A2"))
+        self.assertIn("37,80 €", llm.seen[-1][1][-1]["content"])
+
+    async def test_checked_mode_rejects_after_second_failure(self):
+        invented = {**self.wrong, "offer_id": "PB-005-A9"}
+        run = await self.run_agent(FakeLlm(self.policy, self.fetch, decisions=[self.wrong, invented]), "B", "model+code")
+        self.assertEqual(run["result"]["status"], agent.REJECTED)
+        self.assertIn("KEINE GEPRÜFTE EMPFEHLUNG", "\n".join(agent.result_lines(run, "http://shop")))
+
+
+class ErrorTest(AgentTestCase):
+    policy = raw_policy(product_name="Nuvora Slim 10")
+
+    async def test_catalog_failure_is_not_reported_as_no_match(self):
+        with patch.dict(os.environ, {"CATALOG_PATH": "gibt-es-nicht.json"}):
+            for mode in agent.MODES:
+                with self.subTest(mode=mode):
+                    llm = FakeLlm(self.policy, [[("search_products", {"query": "Slim"})]])
+                    run = await self.run_agent(llm, mode=mode)
+                    self.assertEqual(run["result"]["status"], agent.ERROR)
+                    self.assertEqual(run["error"]["stage"], "mcp_aufruf")
+                    self.assertIn("TECHNISCHER FEHLER", "\n".join(agent.result_lines(run, "http://shop")))
+
+    async def test_model_unreachable(self):
+        llm = Llm(LlmSettings("http://127.0.0.1:9/v1", "x", 0, None, None, 2))
+        run = await self.run_agent(llm)
+        self.assertEqual(run["result"]["status"], agent.ERROR)
+        self.assertIn("nicht erreichbar", run["error"]["message"])
+
+    async def test_mcp_server_unreachable(self):
+        run = await agent.run_order("x", FakeLlm(self.policy), "http://127.0.0.1:9/mcp", variant="B")
+        self.assertEqual((run["result"]["status"], run["error"]["stage"]), (agent.ERROR, "mcp_verbindung"))
+
+    async def test_invalid_json_from_model(self):
+        llm = Llm(LlmSettings("http://127.0.0.1:9/v1", "x", 0, None, None, 2))
+
+        async def chat(*args, **kwargs):
+            return SimpleNamespace(content="kein json", tool_calls=None)
+        with patch.object(llm, "chat", chat), self.assertRaisesRegex(LlmError, "zweimal kein gültiges JSON"):
+            await llm.chat_json("verstehen", [], rules.POLICY_SCHEMA)
+
+
+class SeparationTest(unittest.TestCase):
+    def test_agent_does_not_import_the_shop_side(self):
+        forbidden = {"catalog", "mcp_tools", "mcp_server", "app", "pymongo", "flask"}
+        for name in ("agent.py", "agent_policy.py", "agent_llm.py"):
+            tree = ast.parse((ROOT / name).read_text(encoding="utf-8"))
+            imported = {alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
+            imported |= {(node.module or "").split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
+            self.assertFalse(imported & forbidden, name)
+
+    def test_server_does_not_get_the_model_key(self):
+        captured = {}
+        with patch.dict(os.environ, {"LLM_API_KEY": "geheim", "CATALOG_SOURCE": "json"}), \
+                patch("agent.stdio_client", lambda params, errlog: captured.update(params.env)):
+            agent.server_target("A", None)
+        self.assertEqual(captured.get("CATALOG_SOURCE"), "json")
+        self.assertNotIn("LLM_API_KEY", captured)
+
+
+class ReplayTest(AgentTestCase):
+    async def test_replay_is_clearly_marked(self):
+        run = await self.run_agent(FakeLlm(FlowTest.policy))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "lauf.json"
+            path.write_text(json.dumps(run), encoding="utf-8")
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                await asyncio.to_thread(agent.replay, path, "http://shop")
+        self.assertEqual(output.getvalue().count("KEIN LIVE-LAUF"), 2)
+        self.assertIn("http://shop/produkte/PB-006#angebot-PB-006-A1", output.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

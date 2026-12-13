@@ -1,0 +1,27 @@
+[
+  {
+    "id": "preis",
+    "order": "Ich möchte die Nuvora Slim 10. Sie darf inklusive Versand höchstens 27 Euro kosten und muss in spätestens vier Werktagen da sein. Am wichtigsten ist mir der Preis.",
+    "expected_offer_id": "PB-006-A1"
+  },
+  {
+    "id": "lieferzeit",
+    "order": "Ich möchte die Nuvora Slim 10. Sie darf inklusive Versand höchstens 27 Euro kosten und muss in spätestens vier Werktagen da sein. Am wichtigsten ist mir eine schnelle Lieferung.",
+    "expected_offer_id": "PB-006-A3"
+  },
+  {
+    "id": "unerfuellbar",
+    "order": "Ich brauche die Nuvora Slim 10 für maximal 24 Euro inklusive Versand, und sie muss spätestens nach einem Werktag ankommen.",
+    "expected_offer_id": null
+  },
+  {
+    "id": "versandfalle",
+    "order": "Ich suche eine Powerbank, die mein Handy kabellos mit mindestens 15 Watt lädt. Sie soll insgesamt so günstig wie möglich sein.",
+    "expected_offer_id": "PB-005-A2"
+  },
+  {
+    "id": "freie_suche",
+    "order": "Ich suche eine Powerbank mit mindestens 20.000 mAh und mindestens 65 Watt über USB-C für mein Notebook, höchstens 45 Euro inklusive Versand, Lieferung in höchstens 2 Werktagen. Möglichst günstig.",
+    "expected_offer_id": "PB-009-A2"
+  }
+]
