@@ -147,6 +147,31 @@ Oder im [MCP Inspector](https://github.com/modelcontextprotocol/inspector), der 
 CATALOG_SOURCE=json npx @modelcontextprotocol/inspector .venv/bin/python mcp_server.py --variant B
 ```
 
+### Auf Render deployen
+
+Wenn der Agent lokal läuft, muss der MCP-Server nicht deployt werden, weil der Agent ihn selbst über stdio startet. Ein deployter Server lohnt sich nur, wenn der Client woanders läuft, z. B. ein Agent auf einem anderen Rechner oder ein MCP-Client mit Remote-URL.
+
+[render.yaml](render.yaml) enthält dafür neben dem Shop einen zweiten Web-Service, `projekt-nano-powerbank-mcp`. Er startet den Server mit Streamable HTTP:
+
+```sh
+python mcp_server.py --transport http --host 0.0.0.0 --port $PORT
+```
+
+Der Server ist danach unter `https://projekt-nano-powerbank-mcp.onrender.com/mcp` erreichbar. Die genaue Adresse zeigt das Render-Dashboard.
+
+- **Umgebungsvariablen**: `MCP_VARIANT` ist in `render.yaml` auf `B` gesetzt. `MONGODB_URI` fragt Render beim Anlegen ab (`sync: false`). Tragt denselben Wert wie beim Shop ein, damit beide Services dieselben Daten sehen.
+- **`--host 0.0.0.0` ist Pflicht.** Mit dem Standard `127.0.0.1` ist der Server von außen nicht erreichbar. Außerdem schaltet das SDK dann einen DNS-Rebinding-Schutz ein, der nur `localhost` als Host-Header annimmt.
+- **Kein Health-Check**: Weder `/` noch `/mcp` beantworten einen einfachen GET mit 200. Deshalb hat der Service keinen `healthCheckPath`.
+- **Free-Plan**: Nach etwa 15 Minuten ohne Anfragen fährt Render den Service herunter. Der erste Aufruf danach braucht dann rund eine Minute. Vor einer Vorführung einmal aufrufen. MCP-Sitzungen liegen im Speicher und gehen bei einem Neustart verloren. Der Client muss sich dann neu verbinden.
+- **Offen erreichbar**: Der Server hat keine Anmeldung. Das ist vertretbar, weil alle Tools nur lesen und der Katalog ohnehin im Shop öffentlich ist. Jeder mit der URL kann die Tools aber aufrufen.
+- **Beide Varianten online**: Kopiert den Service-Block in `render.yaml`, z. B. mit dem Namen `projekt-nano-powerbank-mcp-a` und `MCP_VARIANT: A`. Jede Variante bekommt dann ihre eigene URL.
+
+Den Agenten gegen den deployten Server laufen lassen (`--variant` muss zur Variante des Servers passen):
+
+```sh
+.venv/bin/python agent.py --mcp-url https://projekt-nano-powerbank-mcp.onrender.com/mcp --variant B "Nuvora Slim 10, höchstens 27 Euro"
+```
+
 ## KI-Einkaufsagent
 
 [agent.py](agent.py) versteht einen Auftrag in natürlicher Sprache, ruft Produkte und Angebote über den MCP-Server ab und empfiehlt ein Angebot oder sagt klar, dass keines passt. Das Sprachmodell läuft lokal über [Ollama](https://ollama.com/), andere OpenAI-kompatible Anbieter lassen sich per Umgebungsvariable einstellen.
