@@ -36,7 +36,7 @@ Die Datei [data/catalog.json](data/catalog.json) enthält die Liste `products`. 
 - Gemeinsame Eigenschaften stehen in `attributes` am Produkt, angebotsspezifische Eigenschaften in `attributes` am Angebot. Werte können Texte, Zahlen, Wahrheitswerte oder `null` sein. In der Übersicht erscheinen die ersten drei Produktmerkmale in Dateireihenfolge.
 - `price_cents` und `shipping_cents` sind ganze Eurocentbeträge. Der Wert `0` in `shipping_cents` steht für kostenlosen Versand. Bei fehlenden Werten das Feld weglassen oder `null` eintragen. Ein Gesamtpreis ist nur berechenbar, wenn beide Beträge vorhanden sind.
 - `delivery_workdays` gibt die Lieferzeit in ganzen Werktagen an. `seller_rating` ist eine Zahl von 0 bis 5.
-- `availability` ist `in_stock` (lieferbar) oder `out_of_stock` (ausverkauft).
+- `availability` ist `in_stock` (lieferbar) oder `out_of_stock` (ausverkauft). Fehlt die Angabe, gilt eine vorhandene Lieferzeit als Hinweis auf Lieferbarkeit.
 - Einen Gesamtpreis bitte **nicht** eintragen. Er wird aus Preis und Versand berechnet (siehe [docs/lernweg.md](docs/lernweg.md)).
 
 Die mitgelieferten Daten sind synthetisch. Welche Stolperstellen für den Agenten-Testsatz sie schon enthalten, steht in [docs/fallstricke.md](docs/fallstricke.md).

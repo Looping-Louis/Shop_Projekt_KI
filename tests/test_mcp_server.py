@@ -35,7 +35,8 @@ SYNTHETIC_CATALOG = {
     "products": [
         {"id": "T-1", "name": "Teil gemischt", "offers": [
             _offer("T-1-A1", 1000, 0, 2, "out_of_stock"),  # günstigstes, aber ausverkauft
-            _offer("T-1-A2", 1100, 100, 3),
+            {"id": "T-1-A2", "price_cents": 1100, "shipping_cents": 100, "delivery_workdays": 3},
+            {"id": "T-1-A3", "price_cents": 1300, "shipping_cents": 100},
         ]},
         {"id": "T-2", "name": "Ohne Angebote", "offers": []},
         {"id": "T-3", "name": "Alles ausverkauft", "offers": [
@@ -138,11 +139,11 @@ class SharedBehaviour:
         result = await self.call_ok("get_offers", product_id="T-2")
         self.assertEqual(result["offers"], [])
 
-    async def test_sold_out_is_visible(self):
+    async def test_availability_uses_delivery_days_when_missing(self):
         self.use_synthetic_catalog()
         result = await self.call_ok("get_offers", product_id="T-1")
         availability = {o["offer_id"]: o["availability"] for o in result["offers"]}
-        self.assertEqual(availability, {"T-1-A1": "out_of_stock", "T-1-A2": "in_stock"})
+        self.assertEqual(availability, {"T-1-A1": "out_of_stock", "T-1-A2": "in_stock", "T-1-A3": "unknown"})
 
     async def test_catalog_unavailable_gives_readable_error(self):
         with patch.dict(os.environ, {"CATALOG_PATH": "gibt-es-nicht.json"}):

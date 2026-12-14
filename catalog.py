@@ -71,10 +71,10 @@ def _read_cents(record: dict, field: str) -> int | None:
     return value
 
 
-def _read_availability(record: dict) -> bool | None:
+def _read_availability(record: dict, delivery_days: tuple[int, int] | None) -> bool | None:
     value = record.get("availability")
     if value is None:
-        return None
+        return True if delivery_days is not None else None
     if value not in AVAILABILITY_VALUES:
         raise ValueError(f"Angebot {record['id']}: availability muss in_stock oder out_of_stock sein.")
     return AVAILABILITY_VALUES[value]
@@ -199,6 +199,7 @@ def load_catalog() -> Catalog:
         if product_id not in products:
             raise ValueError(f"Angebot {offer_id} verweist auf unbekanntes Produkt {product_id}.")
         offer_ids.add(offer_id)
+        delivery_days = _read_delivery_days(record)
         grouped_offers[product_id].append(
             Offer(
                 id=offer_id,
@@ -206,10 +207,10 @@ def load_catalog() -> Catalog:
                 merchant=record.get("merchant"),
                 item_price_cents=_read_cents(record, "item_price_cents"),
                 shipping_cents=_read_cents(record, "shipping_cents"),
-                delivery_days=_read_delivery_days(record),
+                delivery_days=delivery_days,
                 merchant_rating=_read_rating(record),
                 features=record.get("features") or {},
-                in_stock=_read_availability(record),
+                in_stock=_read_availability(record, delivery_days),
             )
         )
 

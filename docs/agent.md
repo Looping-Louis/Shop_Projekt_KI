@@ -45,7 +45,7 @@ Diese Regeln muss die Sollrechnung der Versuche teilen, sonst weichen Soll und A
 - Gesamtpreis = Artikelpreis + Versand, gerechnet in Cent. Der Höchstpreis gilt inklusive Versand.
 - Für die Frist zählt die **späteste** Lieferung: „2-3 Tage“ sind 3. „Tage“ gelten wie „Werktage“, Stunden werden auf ganze Tage aufgerundet (72h = 3). Das entspricht Variante B.
 - Unbekannt heißt nicht erfüllt. `0` und `false` sind dagegen bekannte Werte.
-- Nur lieferbare Angebote kommen infrage.
+- Nur lieferbare Angebote kommen infrage. Fehlt bei einem Katalogangebot die Verfügbarkeitsangabe, zählt eine vorhandene Lieferzeit als Hinweis auf Lieferbarkeit. Ein ausdrückliches `out_of_stock` hat Vorrang.
 - Technische Merkmale stehen am Produkt, Farbe und beigelegtes Kabel am Angebot.
 - Vorlieben ergeben eine gewichtete Summe: hoch 3, mittel 2, niedrig 1. Je Kriterium bekommt das beste passende Angebot 1 Punkt, das schlechteste 0, dazwischen linear.
 - Ohne Vorliebe zählt der Gesamtpreis. Die Ausgabe nennt diese Annahme.
@@ -183,7 +183,7 @@ Mit `gpt-4o-mini` dauerten alle fünf Aufträge 7,5 bis 10,7 s (Variante B, je e
 | Ganzer Katalog in Atlas gegen `data/catalog.json` (13.12.2026) | **veraltet:** Atlas 12 Produkte und 36 Angebote, lokal 13 und 38. Alle 13 Produkte weichen ab, siehe unten |
 | MCP-Server nicht erreichbar, Modellserver aus, Modell fehlt, Zeitlimit, ungültige Einstellung | verständliche Meldung, Exit-Code 2 |
 
-**Atlas enthält einen alten Katalog.** Umfang und Abweichungen passen genau zur ersten Fassung von `data/catalog.json` (Commit c78a77b). Vermutlich wurde Atlas nach der Erweiterung vom 12.12.2026 nicht aktualisiert. In dieser ersten Fassung fehlt bei allen 36 Angeboten die Verfügbarkeit. Weil der Agent nur nachweislich lieferbare Angebote empfiehlt, findet er damit bei allen fünf Demo-Aufträgen kein passendes Angebot. Das ist mit der alten Datei nachgerechnet und kein Lauf gegen Atlas. Die Produktsuche allein zeigte das nicht, denn ihre 10 Treffer sind in beiden Fassungen gleich.
+**Atlas enthielt bei der Prüfung einen älteren Katalog.** Umfang und Abweichungen passen zur ersten Fassung von `data/catalog.json` (Commit c78a77b). Dort fehlt bei allen 36 Angeboten die Verfügbarkeitsangabe. Mit dem damaligen Code hätte der Agent bei allen fünf Demo-Aufträgen kein passendes Angebot gefunden. Das wurde mit der alten Datei nachgerechnet. Die Produktsuche allein zeigte die Abweichung nicht, denn ihre 10 Treffer waren in beiden Fassungen gleich.
 
 Nicht geprüft: der Agent mit MongoDB Atlas, `gpt-4o-mini` mit Variante A und in den Modellmodi, Windows und Linux.
 
@@ -199,7 +199,7 @@ Nicht geprüft: der Agent mit MongoDB Atlas, `gpt-4o-mini` mit Variante A und in
 
 | Thema | Mit wem |
 |---|---|
-| MongoDB Atlas enthält einen alten Katalog und muss mit `data/catalog.json` aktualisiert werden. Das ändert auch die Website auf Render. Bis dahin den Agenten mit `CATALOG_SOURCE=json` starten, so liefen auch alle Messungen | Person 1, 2, 3 |
+| Katalogstand in MongoDB Atlas mit `data/catalog.json` abgleichen. Die Messungen liefen mit der lokalen Datei | Person 1, 2, 3 |
 | `search_products` meldet nicht, wenn die Trefferliste gekürzt ist. Ein Feld mit der Gesamtzahl der Treffer würde helfen, ändert aber die Schnittstelle und muss vor der Messreihe entschieden sein | Person 3, 5 |
 | Shop-Tests schlagen fehl, wenn `CATALOG_SOURCE=json` gesetzt ist (14 Tests) | Person 2 |
 | Bewertungsregeln für die Sollrechnung abstimmen, 20 Aufträge für den Testsatz | Person 5 |
