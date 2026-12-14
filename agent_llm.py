@@ -68,6 +68,9 @@ class Llm:
             base_url=settings.base_url, api_key=os.environ.get("LLM_API_KEY") or "nicht-noetig",
             timeout=settings.timeout, max_retries=0)
 
+    async def aclose(self) -> None:
+        await self._client.close()
+
     async def chat(self, phase: str, messages: list[dict], tools: list[dict] | None = None,
                    schema: dict | None = None):
         options: dict = {}

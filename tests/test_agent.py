@@ -16,7 +16,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import agent
 import agent_policy as rules
@@ -359,6 +359,23 @@ class ErrorTest(AgentTestCase):
             return SimpleNamespace(content="kein json", tool_calls=None)
         with patch.object(llm, "chat", chat), self.assertRaisesRegex(LlmError, "zweimal kein gültiges JSON"):
             await llm.chat_json("verstehen", [], rules.POLICY_SCHEMA)
+
+
+class DialogTest(unittest.TestCase):
+    def test_closes_model_client_after_each_order(self):
+        clients = [SimpleNamespace(close=AsyncMock()), SimpleNamespace(close=AsyncMock())]
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            contextlib.redirect_stdout(io.StringIO()),
+            patch("builtins.input", side_effect=["Erster Auftrag", "Zweiter Auftrag", ""]),
+            patch.object(agent, "RUNS_DIR", Path(directory)),
+            patch.object(agent, "run_order", side_effect=[{}, {}]),
+            patch("agent_llm.openai.AsyncOpenAI", side_effect=clients),
+        ):
+            self.assertEqual(agent.main(["--json"]), 0)
+
+        for client in clients:
+            client.close.assert_awaited_once()
 
 
 class SeparationTest(unittest.TestCase):

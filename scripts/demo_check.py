@@ -13,6 +13,7 @@ import re
 import sys
 import time
 import urllib.request
+from contextlib import aclosing
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -43,7 +44,8 @@ async def check_model() -> None:
     settings = LlmSettings.from_env()
     start = time.perf_counter()
     try:
-        await Llm(settings).chat("check", [{"role": "user", "content": "Antworte nur mit OK."}])
+        async with aclosing(Llm(settings)) as llm:
+            await llm.chat("check", [{"role": "user", "content": "Antworte nur mit OK."}])
     except LlmError as error:
         return report(False, "Sprachmodell", str(error))
     report(True, "Sprachmodell", f"{settings.model} antwortet nach {time.perf_counter() - start:.1f} s (danach ist es geladen)")

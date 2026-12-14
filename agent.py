@@ -25,6 +25,7 @@ import platform
 import re
 import sys
 import time
+from contextlib import aclosing
 from datetime import datetime
 from pathlib import Path
 
@@ -691,15 +692,15 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 
 async def execute(order: str, args: argparse.Namespace, name: str = "lauf", quiet: bool = False) -> dict:
-    llm = Llm(LlmSettings.from_env(args.model))
     quiet = quiet or args.json
     if not quiet:
         print(f"AUFTRAG: {order}", flush=True)
     RUNS_DIR.mkdir(exist_ok=True)
     # Das Log des Shop-Servers landet in einer Datei, damit die Vorführung lesbar bleibt.
-    with (RUNS_DIR / "mcp_server.log").open("a", encoding="utf-8") as log:
-        run = await run_order(order, llm, server_target(args.variant, args.mcp_url, log), variant=args.variant,
-                              mode=args.mode, max_rounds=args.max_rounds, on_event=None if quiet else print_live)
+    async with aclosing(Llm(LlmSettings.from_env(args.model))) as llm:
+        with (RUNS_DIR / "mcp_server.log").open("a", encoding="utf-8") as log:
+            run = await run_order(order, llm, server_target(args.variant, args.mcp_url, log), variant=args.variant,
+                                  mode=args.mode, max_rounds=args.max_rounds, on_event=None if quiet else print_live)
     run["order_id"] = name
     path = save_run(run, name)
     if args.json:
