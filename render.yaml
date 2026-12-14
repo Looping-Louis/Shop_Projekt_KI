@@ -7,3 +7,20 @@ services:
     buildCommand: python -m pip install -r requirements.txt gunicorn
     startCommand: gunicorn --bind 0.0.0.0:$PORT app:app
     healthCheckPath: /
+
+  # MCP-Server über Streamable HTTP, erreichbar unter https://<service>.onrender.com/mcp
+  # --host 0.0.0.0 ist nötig: Mit 127.0.0.1 wäre der Server von außen nicht erreichbar,
+  # und das SDK würde nur "localhost" als Host-Header akzeptieren.
+  # Kein healthCheckPath: Weder "/" noch "/mcp" antworten auf einen einfachen GET mit 200.
+  - type: web
+    name: projekt-nano-powerbank-mcp
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: python -m pip install -r requirements.txt
+    startCommand: python mcp_server.py --transport http --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: MCP_VARIANT
+        value: B
+      - key: MONGODB_URI
+        sync: false
