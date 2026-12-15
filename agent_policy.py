@@ -7,8 +7,8 @@ Aufteilung:
 - agent.py        Ablauf, MCP-Client, Ausgabe und Laufprotokoll.
 
 Der Agent steht für einen fremden Assistenten. Er kennt deshalb nur die Antworten der
-MCP-Tools und importiert bewusst nichts aus catalog.py oder mcp_tools.py, auch nicht die
-Umrechnung der Lieferzeit. Variante A und B werden hier auf dieselbe Form gebracht.
+MCP-Tools und importiert bewusst nichts aus catalog.py oder mcp_tools.py. Die Angebote aus
+Variante A und B werden hier auf dieselbe Form gebracht.
 """
 
 import difflib
@@ -197,8 +197,10 @@ def _read_delivery_tradeoff(order: str, model_value: int | None) -> tuple[int | 
     tradeoff = [clause for clause in clauses if PER_DAY.search(clause)
                 and re.search(r"\b(?:früher|schneller|eingespart|lieferzeit)\w*\b", clause)
                 and (MONEY.search(clause) or re.search(r"\b(?:zahl\w*|aufpreis|mehrkosten|wert)\b", clause))]
+    # Ohne Satz über frühere Lieferung hat das Modell den Aufpreis erfunden. Steht einer da, den die
+    # Muster nicht lesen ("Für 2 € mehr zwei Tage früher"), fragt der Agent lieber nach.
     if not tradeoff and (model_value is None or not MONEY.search(order)
-                         or not re.search(r"\b(?:liefer|werktag|tag|früh|schnell)\w*", order, re.I)):
+                         or not re.search(r"\b(?:früher|schneller|eingespart)\w*", order, re.I)):
         return None, None, order
     tradeoff_text = " ".join(tradeoff)
     amounts = _money_amounts(tradeoff_text)
@@ -223,6 +225,9 @@ def read_policy(data: dict, order: str) -> Policy:
     policy.brand = (data.get("brand") or "").strip() or None
     policy.delivery_day_value_cents, policy.clarification, other_clauses = _read_delivery_tradeoff(
         order, data.get("delivery_day_value_cents"))
+    if data.get("delivery_day_value_cents") is not None and policy.delivery_day_value_cents is None \
+            and not policy.clarification:
+        policy.assumptions.append("Einen Aufpreis pro eingespartem Werktag nennt der Auftrag nicht. Er wurde ignoriert.")
 
     in_order = _numbers_in_order(order)
 
@@ -312,32 +317,15 @@ def to_cents(euro: float | None) -> int | None:
     return None if euro is None else int((Decimal(str(euro)) * 100).quantize(Decimal(1), ROUND_HALF_UP))
 
 
-def parse_delivery(text: str | None) -> tuple[int, int] | None:
-    """Händlertext aus Variante A in Werktage: "72h" -> (3, 3), "2-3 Tage" -> (2, 3).
-
-    Annahme wie in docs/fallstricke.md: Tage zählen wie Werktage, Stunden werden aufgerundet.
-    Nicht erkannte Texte ergeben None, also "unbekannt" statt einer geratenen Zahl.
-    """
-    match = re.fullmatch(r"(\d+)(?:\s*[-–]\s*(\d+))?\s*(h|stunden?|(?:werk)?tage?)", (text or "").strip().lower())
-    if not match:
-        return None
-    first, last = int(match[1]), int(match[2] or match[1])
-    if match[3].startswith(("h", "s")):
-        first, last = math.ceil(first / 24), math.ceil(last / 24)
-    return (first, last) if first <= last else None
-
-
 def normalize_offer(record: dict, details: dict) -> Offer:
-    if "delivery_time" in record:  # Variante A: Freitext
-        days = parse_delivery(record["delivery_time"])
-    else:  # Variante B: schon in Werktagen
-        low, high = record.get("delivery_days_min"), record.get("delivery_days_max")
-        days = None if low is None or high is None else (low, high)
+    """Ein Angebot aus get_offers (A oder B) mit den Produktdaten aus get_product_details."""
+    low, high = record.get("delivery_days_min"), record.get("delivery_days_max")
     return Offer(
         offer_id=record["offer_id"], product_id=details["product_id"],
         product_name=details.get("name") or details["product_id"], brand=details.get("brand"),
         seller=record.get("seller"), price_cents=to_cents(record.get("price_eur")),
-        shipping_cents=to_cents(record.get("shipping_eur")), delivery_days=days,
+        shipping_cents=to_cents(record.get("shipping_eur")),
+        delivery_days=None if low is None or high is None else (low, high),
         seller_rating=record.get("seller_rating"),
         in_stock={"in_stock": True, "out_of_stock": False}.get(record.get("availability")),
         # Farbe und beigelegtes Kabel stehen am Angebot, technische Merkmale am Produkt.

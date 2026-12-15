@@ -1,3 +1,4 @@
+import os
 import re
 import unittest
 from unittest.mock import patch
@@ -16,8 +17,13 @@ class FakeCollection:
 
 class ShopTest(unittest.TestCase):
     def setUp(self):
-        self.catalog_document = {"products": [], "offers": []}
+        self.catalog_document = {"products": []}
         self.collection = FakeCollection(self)
+
+        # Die Tests ersetzen MongoDB durch FakeCollection, auch wenn die Shell CATALOG_SOURCE=json setzt.
+        source = patch.dict(os.environ, {"CATALOG_SOURCE": "mongodb"})
+        source.start()
+        self.addCleanup(source.stop)
 
         mongo = patch("catalog._get_collection", return_value=self.collection)
         mongo.start()
@@ -29,11 +35,11 @@ class ShopTest(unittest.TestCase):
 
         self.client = app.test_client()
 
-    def write_catalog(self, products, offers):
-        self.catalog_document = {"products": products, "offers": offers}
+    def write_catalog(self, products):
+        self.catalog_document = {"products": products}
 
     def test_empty_catalog(self):
-        self.write_catalog([], [])
+        self.write_catalog([])
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertIn("Noch keine Produkte vorhanden", response.get_data(as_text=True))
@@ -46,34 +52,32 @@ class ShopTest(unittest.TestCase):
                     "id": "produkt-1",
                     "name": "Testprodukt",
                     "description": "Gemeinsame Beschreibung",
-                    "features": {
+                    "attributes": {
                         "Farbe": "Blau",
                         "Material": "Metall",
                         "Maße": "25 cm",
                         "Gewicht": "2 kg",
                     },
+                    "offers": [
+                        {"id": "unbekannt", "price_cents": 990},
+                        {
+                            "id": "artikel-guenstiger",
+                            "seller": "Händler A",
+                            "price_cents": 4990,
+                            "shipping_cents": 1000,
+                        },
+                        {
+                            "id": "gesamt-guenstiger",
+                            "seller": "Händler B",
+                            "price_cents": 5290,
+                            "shipping_cents": 200,
+                            "delivery_workdays": 4,
+                            "seller_rating": 4.7,
+                            "attributes": {"Ausführung": "Sonderedition"},
+                        },
+                    ],
                 }
-            ],
-            [
-                {"id": "unbekannt", "product_id": "produkt-1", "item_price_cents": 990},
-                {
-                    "id": "artikel-guenstiger",
-                    "product_id": "produkt-1",
-                    "merchant": "Händler A",
-                    "item_price_cents": 4990,
-                    "shipping_cents": 1000,
-                },
-                {
-                    "id": "gesamt-guenstiger",
-                    "product_id": "produkt-1",
-                    "merchant": "Händler B",
-                    "item_price_cents": 5290,
-                    "shipping_cents": 200,
-                    "delivery_days": [2, 4],
-                    "merchant_rating": 4.7,
-                    "features": {"Ausführung": "Sonderedition"},
-                },
-            ],
+            ]
         )
         overview = self.client.get("/")
         self.assertEqual(overview.status_code, 200)
@@ -88,7 +92,7 @@ class ShopTest(unittest.TestCase):
         self.assertIn("Gemeinsame Beschreibung", detail_html)
         self.assertIn("Gewicht", detail_html)
         self.assertIn("Zur Produktübersicht", detail_html)
-        self.assertIn("2–4 Werktage", detail_html)
+        self.assertIn("4 Werktage", detail_html)
         self.assertIn("4,7 von 5", detail_html)
         self.assertIn("Sonderedition", detail_html)
         rows = re.findall(r'<tr id="angebot-([^"]+)"[^>]*>(.*?)</tr>', detail_html, re.S)
@@ -112,8 +116,10 @@ class ShopTest(unittest.TestCase):
 
     def test_no_offers_and_no_known_total(self):
         self.write_catalog(
-            [{"id": "ohne-angebote", "name": "Ohne Angebot"}, {"id": "ohne-versand"}],
-            [{"id": "ohne-versandpreis", "product_id": "ohne-versand", "item_price_cents": 4990}],
+            [
+                {"id": "ohne-angebote", "name": "Ohne Angebot"},
+                {"id": "ohne-versand", "offers": [{"id": "ohne-versandpreis", "price_cents": 4990}]},
+            ]
         )
         overview = self.client.get("/").get_data(as_text=True)
         self.assertIn("Aktuell keine Angebote", overview)
@@ -123,7 +129,7 @@ class ShopTest(unittest.TestCase):
         self.assertIn("Aktuell keine Angebote", detail)
         self.assertIsNone(load_catalog().cheapest_total_cents("ohne-versand"))
 
-    def test_nested_catalog_preserves_prices_and_attribute_values(self):
+    def test_prices_brand_and_attribute_values_are_preserved(self):
         data = {
             "products": [
                 {
@@ -162,18 +168,18 @@ class ShopTest(unittest.TestCase):
         )
 
     def test_ten_products_with_two_to_four_offers(self):
-        products = [{"id": f"produkt-{number}", "name": f"Produkt {number}"} for number in range(10)]
-        offers = [
+        products = [
             {
-                "id": f"{product['id']}-{offset}",
-                "product_id": product["id"],
-                "item_price_cents": 1000 + offset,
-                "shipping_cents": 0,
+                "id": f"produkt-{number}",
+                "name": f"Produkt {number}",
+                "offers": [
+                    {"id": f"produkt-{number}-{offset}", "price_cents": 1000 + offset, "shipping_cents": 0}
+                    for offset in range(2 + number % 3)
+                ],
             }
-            for number, product in enumerate(products)
-            for offset in range(2 + number % 3)
+            for number in range(10)
         ]
-        self.write_catalog(products, offers)
+        self.write_catalog(products)
         catalog = load_catalog()
         overview = self.client.get("/").get_data(as_text=True)
         for number, product in enumerate(products):

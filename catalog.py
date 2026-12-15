@@ -1,4 +1,8 @@
-"""Gemeinsamer Katalogzugriff für den Shop und weitere Anwendungen."""
+"""Gemeinsamer Katalogzugriff für Website und MCP-Server.
+
+Gelesen wird ein Dokument im Format von data/catalog.json: eine Liste "products", jedes
+Produkt mit seinen Angeboten in "offers". So liegt der Katalog auch in MongoDB Atlas.
+"""
 
 import json
 import os
@@ -74,6 +78,8 @@ def _read_cents(record: dict, field: str) -> int | None:
 def _read_availability(record: dict, delivery_days: tuple[int, int] | None) -> bool | None:
     value = record.get("availability")
     if value is None:
+        # Ältere Katalogstände haben kein Feld availability. Eine bekannte Lieferzeit gilt
+        # dann als Hinweis auf Lieferbarkeit (seit 14.12.2026, siehe docs/agent.md).
         return True if delivery_days is not None else None
     if value not in AVAILABILITY_VALUES:
         raise ValueError(f"Angebot {record['id']}: availability muss in_stock oder out_of_stock sein.")
@@ -81,23 +87,20 @@ def _read_availability(record: dict, delivery_days: tuple[int, int] | None) -> b
 
 
 def _read_delivery_days(record: dict) -> tuple[int, int] | None:
-    days = record.get("delivery_days")
+    # Die Daten kennen nur ganze Werktage. Als (min, max) gespeichert, weil Website und
+    # MCP-Server die Lieferzeit als Spanne ausgeben (delivery_days_min/_max).
+    days = record.get("delivery_workdays")
     if days is None:
         return None
-    if (
-        not isinstance(days, list)
-        or len(days) != 2
-        or any(type(day) is not int for day in days)
-        or not 0 <= days[0] <= days[1]
-    ):
-        raise ValueError(f"Angebot {record['id']}: delivery_days erwartet [Minimum, Maximum].")
-    return (days[0], days[1])
+    if type(days) is not int or days < 0:
+        raise ValueError(f"Angebot {record['id']}: delivery_workdays muss eine ganze Zahl ab 0 sein.")
+    return (days, days)
 
 
 def _read_rating(record: dict) -> float | None:
-    value = record.get("merchant_rating")
+    value = record.get("seller_rating")
     if value is not None and (type(value) not in (int, float) or not 0 <= value <= 5):
-        raise ValueError(f"Angebot {record['id']}: merchant_rating muss zwischen 0 und 5 liegen.")
+        raise ValueError(f"Angebot {record['id']}: seller_rating muss zwischen 0 und 5 liegen.")
     return value
 
 
@@ -106,19 +109,20 @@ def _offer_sort_key(offer: Offer) -> tuple[bool, int]:
     return (total is None, 0 if total is None else total)
 
 
-def _normalize_nested_offer(record: dict, product_id: str) -> dict:
-    workdays = record.get("delivery_workdays")
-    return {
-        "id": record.get("id"),
-        "product_id": product_id,
-        "merchant": record.get("seller"),
-        "item_price_cents": record.get("price_cents"),
-        "shipping_cents": record.get("shipping_cents"),
-        "delivery_days": [workdays, workdays] if workdays is not None else None,
-        "merchant_rating": record.get("seller_rating"),
-        "availability": record.get("availability"),
-        "features": record.get("attributes"),
-    }
+def _read_offer(record: dict, product_id: str) -> Offer:
+    offer_id = _read_id(record, "id")
+    delivery_days = _read_delivery_days(record)
+    return Offer(
+        id=offer_id,
+        product_id=product_id,
+        merchant=record.get("seller"),
+        item_price_cents=_read_cents(record, "price_cents"),
+        shipping_cents=_read_cents(record, "shipping_cents"),
+        delivery_days=delivery_days,
+        merchant_rating=_read_rating(record),
+        features=record.get("attributes") or {},
+        in_stock=_read_availability(record, delivery_days),
+    )
 
 
 @lru_cache(maxsize=1)
@@ -166,17 +170,17 @@ def load_catalog() -> Catalog:
         raise ValueError("Kein Katalog-Dokument mit 'products' gefunden.")
     if not isinstance(data.get("products"), list):
         raise ValueError("Das Feld 'products' muss eine Liste sein.")
-    if not isinstance(data.get("offers", []), list):
-        raise ValueError("Das Feld 'offers' muss eine Liste sein.")
 
     products: dict[str, Product] = {}
-    grouped_offers: dict[str, list[Offer]] = {}
-    offer_records = list(data.get("offers", []))
+    offers_by_product: dict[str, tuple[Offer, ...]] = {}
+    offer_ids: set[str] = set()
     for record in data["products"]:
         product_id = _read_id(record, "id")
         if product_id in products:
             raise ValueError(f"Doppelte Produkt-ID: {product_id}")
-        features = {**(record.get("attributes") or {}), **(record.get("features") or {})}
+        if not isinstance(record.get("offers", []), list):
+            raise ValueError(f"Produkt {product_id}: 'offers' muss eine Liste sein.")
+        features = dict(record.get("attributes") or {})
         if record.get("brand"):
             features.setdefault("brand", record["brand"])
         products[product_id] = Product(
@@ -185,40 +189,11 @@ def load_catalog() -> Catalog:
             description=record.get("description"),
             features=features,
         )
-        grouped_offers[product_id] = []
-        offer_records.extend(
-            _normalize_nested_offer(offer, product_id) for offer in record.get("offers", [])
-        )
+        offers = [_read_offer(offer, product_id) for offer in record.get("offers", [])]
+        for offer in offers:
+            if offer.id in offer_ids:
+                raise ValueError(f"Doppelte Angebots-ID: {offer.id}")
+            offer_ids.add(offer.id)
+        offers_by_product[product_id] = tuple(sorted(offers, key=_offer_sort_key))
 
-    offer_ids: set[str] = set()
-    for record in offer_records:
-        offer_id = _read_id(record, "id")
-        product_id = _read_id(record, "product_id")
-        if offer_id in offer_ids:
-            raise ValueError(f"Doppelte Angebots-ID: {offer_id}")
-        if product_id not in products:
-            raise ValueError(f"Angebot {offer_id} verweist auf unbekanntes Produkt {product_id}.")
-        offer_ids.add(offer_id)
-        delivery_days = _read_delivery_days(record)
-        grouped_offers[product_id].append(
-            Offer(
-                id=offer_id,
-                product_id=product_id,
-                merchant=record.get("merchant"),
-                item_price_cents=_read_cents(record, "item_price_cents"),
-                shipping_cents=_read_cents(record, "shipping_cents"),
-                delivery_days=delivery_days,
-                merchant_rating=_read_rating(record),
-                features=record.get("features") or {},
-                in_stock=_read_availability(record, delivery_days),
-            )
-        )
-
-    return Catalog(
-        products=products,
-        _offers_by_product={
-            product_id: tuple(sorted(offers, key=_offer_sort_key))
-            for product_id, offers in grouped_offers.items()
-        },
-        category=data.get("category"),
-    )
+    return Catalog(products=products, _offers_by_product=offers_by_product, category=data.get("category"))

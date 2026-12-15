@@ -32,6 +32,8 @@ Der Agent nimmt einen Kaufauftrag in natürlicher Sprache entgegen, fragt den Sh
 
 In den beiden Modellmodi lädt das Programm keine fehlenden Angebote nach. So bleibt sichtbar, was das Modell allein schafft.
 
+**Ausnahme: fester Aufpreis pro Werktag** (seit 15.12.2026). Nennt der Auftrag einen festen Betrag pro eingespartem Werktag, entfällt der Abruf durch das Modell. In jedem Modus lädt dann das Programm alle Angebote, entscheidet und schreibt auch die Begründung. Solche Aufträge zeigen keinen Unterschied zwischen den Modi. Im Modellvergleich müssen sie getrennt ausgewiesen werden.
+
 **Der Begründungstext wird geprüft.** Verworfen wird ein Text mit Zahlen, die nicht in den Daten stehen, mit einem falschen „günstigste“ oder „schnellste“ oder mit Tagesabständen („zwei Tage länger“), weil die Modelle dabei Abstand und Richtung verwechseln. Das Modell bekommt einmal eine Rückmeldung. Danach erscheint ein Text aus dem Programm, der als solcher gekennzeichnet ist.
 
 Das Ergebnis kann eine Empfehlung, kein passendes Angebot mit den knappsten Alternativen, eine Rückfrage, eine abgelehnte Modellentscheidung oder ein technischer Fehler mit Exit-Code 2 sein.
@@ -43,13 +45,13 @@ Das Ergebnis kann eine Empfehlung, kein passendes Angebot mit den knappsten Alte
 Diese Regeln muss die Sollrechnung der Versuche teilen, sonst weichen Soll und Agent aus Definitionsgründen ab.
 
 - Gesamtpreis = Artikelpreis + Versand, gerechnet in Cent. Der Höchstpreis gilt inklusive Versand.
-- Für die Frist zählt die **späteste** Lieferung: „2-3 Tage“ sind 3. „Tage“ gelten wie „Werktage“, Stunden werden auf ganze Tage aufgerundet (72h = 3). Das entspricht Variante B.
+- Der Katalog nennt die Lieferzeit in ganzen Werktagen (`delivery_workdays`), beide Varianten geben sie als `delivery_days_min` und `delivery_days_max` aus. Für die Frist zählt die **späteste** Lieferung. „Tage“ im Auftrag gelten wie „Werktage“, 24 Stunden sind 1 Tag.
 - Unbekannt heißt nicht erfüllt. `0` und `false` sind dagegen bekannte Werte.
 - Nur lieferbare Angebote kommen infrage. Fehlt bei einem Katalogangebot die Verfügbarkeitsangabe, zählt eine vorhandene Lieferzeit als Hinweis auf Lieferbarkeit. Ein ausdrückliches `out_of_stock` hat Vorrang.
 - Technische Merkmale stehen am Produkt, Farbe und beigelegtes Kabel am Angebot.
 - Vorlieben ergeben eine gewichtete Summe: hoch 3, mittel 2, niedrig 1. Je Kriterium bekommt das beste passende Angebot 1 Punkt, das schlechteste 0, dazwischen linear.
 - Ohne Vorliebe zählt der Gesamtpreis. Die Ausgabe nennt diese Annahme.
-- Bei einem festen Aufpreis pro eingespartem Werktag vergleicht das Programm in jedem Modus alle passenden Angebote über MCP. Der Vergleichswert ist der Gesamtpreis inklusive Versand plus Aufpreis mal (späteste Lieferzeit in Werktagen minus eins). Weitere Vorlieben zählen bei gleichem Vergleichswert. Angebote ohne bekannten Gesamtpreis oder Lieferzeit scheiden aus. Bei einem mehrdeutigen Betrag fragt der Agent nach.
+- Bei einem festen Aufpreis pro eingespartem Werktag vergleicht das Programm in jedem Modus alle passenden Angebote über MCP. Der Vergleichswert ist der Gesamtpreis inklusive Versand plus Aufpreis mal (späteste Lieferzeit in Werktagen minus eins). Weitere Vorlieben zählen bei gleichem Vergleichswert. Angebote ohne bekannten Gesamtpreis oder Lieferzeit scheiden aus. Bei einem mehrdeutigen Betrag fragt der Agent nach. Nennt nur das Modell einen Aufpreis und spricht der Auftrag nirgends von früherer oder schnellerer Lieferung, wird der Wert mit einem Hinweis verworfen.
 - Gleichstand: Gesamtpreis, Lieferzeit, Händlerbewertung, `offer_id`.
 - Ein genauer Modellname gewinnt: „Travel 20“ ist nicht „Travel 20 Pro“.
 
@@ -82,6 +84,16 @@ Jeder Lauf ergibt eine Datei in `laeufe/` (steht in `.gitignore`):
 
 Für die Auswertung wichtig: Im Modus `code` sagt ein richtiges Ergebnis nichts darüber, ob das Modell die Daten selbst abgerufen hat. Das zeigt nur `caller`.
 
+Das Soll schreibt der Agent erst **nach** dem Lauf als `expected_offer_id` ins Protokoll. Am Ende der Reihe steht „x von y Läufen wie erwartet“. Die Tabellen für die Auswertung erzeugt ein Skript:
+
+```sh
+.venv/bin/python scripts/auswertung.py                          # alle Protokolle in laeufe/
+.venv/bin/python scripts/auswertung.py laeufe/20261215-*.json   # nur eine Auswahl
+.venv/bin/python scripts/auswertung.py --orders demo/auftraege.json   # Soll für Läufe vor dem 15.12.2026
+```
+
+Es gibt zwei Markdown-Tabellen aus: je Modell, Variante und Modus sowie je Auftrag. Die Spalten sind Läufe, richtig, technische Fehler, mittlere Dauer, MCP-Aufrufe durch Modell und Programm und wie oft der Begründungstext vom Programm kam. Welche Läufe zusammengehören (gleicher Code, gleicher Katalog), entscheidet die Auswahl der Dateien. Läufe vor einer Katalog- oder Codeänderung gehören nicht in dieselbe Tabelle.
+
 Die fünf Aufträge in [demo/auftraege.json](../demo/auftraege.json) wurden zum Entwickeln der Prompts benutzt. Sie ersetzen den unabhängigen Testsatz nicht.
 
 ## Konfiguration
@@ -112,6 +124,8 @@ Die fünf Demo-Aufträge brauchten zusammen 47.679 Token Eingabe und 1.498 Token
 ## Ergebnisse
 
 Gemessen am 12. und 13.12.2026 mit den fünf Aufträgen aus [demo/auftraege.json](../demo/auftraege.json). Das Sprachmodell, der MCP-Server (stdio) und der Katalog (`data/catalog.json`) waren echt. Das Soll wurde vorher unabhängig vom Agenten berechnet und nicht angepasst.
+
+**Katalogstand:** Damals hatte `data/catalog.json` 13 Produkte und 38 Angebote. Seit dem 14.12.2026 sind es wieder 12 Produkte und 36 Angebote. Für alle fünf Aufträge ergibt der heutige Stand dasselbe Soll (am 15.12.2026 nachgerechnet). Die Zahlen unten gelten trotzdem für den alten Stand. Die OpenAI-Protokolle liegen nur lokal in `laeufe/` und belegen genau die getestete Konfiguration: Katalog vom 13.12., Variante B, Modus `code`.
 
 **Umgebung:** Apple M4, 24 GB, macOS 27. Python 3.12.16, mcp 2.3.0, openai 3.68.0, Ollama 0.40.21, Kontext 16.384 Token, Temperatur 0, Seed 7, Denkmodus aus.
 
@@ -153,10 +167,11 @@ Das richtige Ergebnis ist also eine Leistung von Modell und Programm zusammen. F
 | Verstehen | Llama erfand ohne Beispiel im Prompt bis zu neun Pflichtmerkmale und meldete fälschlich „kein passendes Angebot“ | Beispiel ergänzt. Danach wurden die fünf Aufträge richtig gelesen, ein freier Zusatzauftrag aber weiterhin nicht |
 | Abruf | Llama rief `get_product_details` mit einer Liste `product_ids` auf und wiederholte den Fehler siebenmal | Hinweis im Prompt, der Fehler trat nicht mehr auf |
 | Abruf | Llama rief in keinem Lauf der Reihe selbst `get_offers` auf | im Modus `code` lädt das Programm nach, in den Modellmodi fehlen die Angebote |
-| Abruf | `gpt-4o-mini` suchte bei „freie_suche“ nach „Powerbank 20000mAh 65W USB-C“ und bekam 10 der 13 Produkte, PB-009 war nicht dabei. Die drei Produkte, die es danach prüfte, hatten kein passendes Angebot | im Modus `code` lädt das Programm alle Produkte nach und findet PB-009-A2. In den Modellmodi hätte das richtige Angebot gefehlt |
+| Abruf | `gpt-4o-mini` suchte bei „freie_suche“ nach „Powerbank 20000mAh 65W USB-C“ und bekam 10 der damals 13 Produkte, PB-009 war nicht dabei. Die drei Produkte, die es danach prüfte, hatten kein passendes Angebot | im Modus `code` lädt das Programm alle Produkte nach und findet PB-009-A2. In den Modellmodi hätte das richtige Angebot gefehlt |
 | Auswahl | Ohne Angebotsdaten erfand Llama Angebote („O-001“, 24,99 €) | `model+code` erkennt das, `model` gibt sie aus |
 | Auswahl | Qwen wählte (B, „preis“) 24,80 € als „günstigstes“ Angebot, obwohl 23,90 € in derselben Antwort stand | `model+code` erkennt das nicht, weil alle harten Vorgaben erfüllt sind |
 | Auswahl | Qwen wählte (A, „freie_suche“, Modus `model`) 41,90 € statt 39,80 € und begründete das mit der schnelleren Lieferung | verlangt war „möglichst günstig“ |
+| Verstehen | Qwen setzte am 15.12. beim Auftrag „preis“ einen Aufpreis von 1 € pro eingespartem Werktag, der im Auftrag nicht vorkommt. Der Agent antwortete mit einer Rückfrage statt mit PB-006-A1 | Wert wird jetzt mit Hinweis verworfen. Eine Rückfrage kommt nur noch, wenn der Auftrag von früherer oder schnellerer Lieferung spricht |
 | Begründung | Qwen schrieb „das günstigste … 24,80 €“, „drei Werktage länger“ (richtig: zwei) und „die einzige Variante“ (richtig: eine von drei) | Prüfung und zweiter Versuch ergänzt |
 
 Im Modus `model+code` kam Llama beim unerfüllbaren Auftrag nur zufällig zum richtigen Ergebnis: Die erste Wahl war ein erfundenes Angebot, die zweite „kein passendes Angebot“.
@@ -172,19 +187,26 @@ Mit Qwen am Netzteil, jeweils erster Lauf und Wiederholungen. Wiederholungen sin
 
 Mit `gpt-4o-mini` dauerten alle fünf Aufträge 7,5 bis 10,7 s (Variante B, je ein Lauf). Diese Zeiten hängen von der Internetverbindung und vom Anbieter ab.
 
+**Wo die Zeit bleibt.** Mittelwerte aus den Protokollen im Modus `code`, Qwen, Variante B: 58 s je Auftrag, davon etwa 40 s Abruf durch das Modell, 10 s Begründung und 7,5 s Verstehen. Alle MCP-Aufrufe zusammen brauchten 0,03 s, bei `gpt-4o-mini` 0,05 s von 9,4 s. Variante A dauerte mit Qwen im Mittel 69 s.
+
+Ein Zwischenspeicher im MCP-Server oder ein schnellerer Katalogzugriff brächte deshalb nichts Messbares. Der einzige große Hebel wäre, im Modus `code` den Abruf durch das Modell wegzulassen, weil das Programm ohnehin nachlädt. Dann unterschieden sich die Modi aber nicht mehr nur darin, wer entscheidet, und die bisherigen Messungen wären nicht mehr vergleichbar. Deshalb bleibt der Ablauf, wie er ist.
+
 ### Weitere Prüfungen
 
 | Prüfung | Ergebnis |
 |---|---|
-| Automatische Tests: 77, davon 40 für den Agenten (simuliertes Modell, echter MCP-Server in A und B) | alle bestanden |
+| Automatische Tests am 15.12.2026: 90, davon 48 für den Agenten (simuliertes Modell, echter MCP-Server in A und B) | alle bestanden, mit und ohne `CATALOG_SOURCE=json` |
 | HTTP-Verbindung (`--mcp-url`), je ein Auftrag mit A und B | richtiges Ergebnis |
+| Live-Vorführung am 15.12.2026 mit dem Stand nach der Gesamtprüfung: Kurzcheck, Demo 1 bis 3 mit A und B über stdio, „lieferzeit“ über HTTP (Variante B), drei Aufzeichnungen, Shop-Seite PB-006. Qwen, Ollama 0.40.22 | alle Ergebnisse wie im Soll, nach der Korrektur des Aufpreises (siehe [Wo Fehler entstanden](#wo-fehler-entstanden)). Dauer B 44 bis 54 s, A 44 bis 73 s |
 | Dialog mit zwei Aufträgen nacheinander | beide bearbeitet, sauber beendet |
 | Vier empfohlene Angebote gegen die Shop-Seite | Preis, Versand, Gesamtpreis, Lieferzeit und Bewertung gleich |
 | MCP-Server (Variante B) mit MongoDB Atlas: `search_products("Powerbank")` | Zugriff funktioniert, kein Fehler, 10 Treffer wie mit der lokalen Datei |
-| Ganzer Katalog in Atlas gegen `data/catalog.json` (13.12.2026) | **veraltet:** Atlas 12 Produkte und 36 Angebote, lokal 13 und 38. Alle 13 Produkte weichen ab, siehe unten |
+| Ganzer Katalog in Atlas gegen `data/catalog.json` (13.12.2026) | Atlas 12 Produkte und 36 Angebote, lokal damals 13 und 38. Alle Produkte wichen ab, siehe unten |
 | MCP-Server nicht erreichbar, Modellserver aus, Modell fehlt, Zeitlimit, ungültige Einstellung | verständliche Meldung, Exit-Code 2 |
 
 **Atlas enthielt bei der Prüfung einen älteren Katalog.** Umfang und Abweichungen passen zur ersten Fassung von `data/catalog.json` (Commit c78a77b). Dort fehlt bei allen 36 Angeboten die Verfügbarkeitsangabe. Mit dem damaligen Code hätte der Agent bei allen fünf Demo-Aufträgen kein passendes Angebot gefunden. Das wurde mit der alten Datei nachgerechnet. Die Produktsuche allein zeigte die Abweichung nicht, denn ihre 10 Treffer waren in beiden Fassungen gleich.
+
+**Seit dem 14.12.2026 passt der Stand rechnerisch.** Seitdem gilt ein Angebot ohne Verfügbarkeitsangabe als lieferbar, wenn seine Lieferzeit bekannt ist. Mit dieser Regel ergibt die alte Fassung c78a77b über `catalog.py` genau denselben Katalog wie die heutige `data/catalog.json` (am 15.12.2026 nachgerechnet, ohne Atlas-Zugriff). Belegt ist das erst, wenn der Lesevergleich gegen Atlas noch einmal ohne Abweichung durchläuft.
 
 Nicht geprüft: der Agent mit MongoDB Atlas, `gpt-4o-mini` mit Variante A und in den Modellmodi, Windows und Linux.
 
@@ -194,14 +216,16 @@ Nicht geprüft: der Agent mit MongoDB Atlas, `gpt-4o-mini` mit Variante A und in
 - **Erfundene Vorgaben werden nicht entfernt.** Eine Zahl, die nicht im Auftrag steht, erzeugt einen Hinweis, gilt aber trotzdem. Bei erfundenen Farben oder Ausstattungen gibt es keinen Hinweis.
 - **Die Textprüfung ist nicht vollständig.** Eine richtige Zahl beim falschen Angebot fällt nicht auf. Die Werte über der Begründung kommen deshalb immer direkt aus der Tool-Antwort.
 - **`model+code` prüft nicht, ob es ein besseres Angebot gibt**, und glaubt dem Modell ein „kein passendes Angebot“, auch wenn es nie Angebote abgerufen hat.
-- **Kontextgröße.** Eine freie Suche über alle 13 Produkte brauchte bis zu 12.311 von 16.384 Token. Ein deutlich größerer Katalog braucht mehr Kontext oder eine engere Suche. Außerdem liefert `search_products` höchstens 50 Produkte, ohne die Angabe `max_results` sogar nur 10. Die Antwort sagt nicht, dass Treffer weggelassen wurden.
+- **Kontextgröße.** Eine freie Suche über die damals 13 Produkte brauchte bis zu 12.311 von 16.384 Token. Ein deutlich größerer Katalog braucht mehr Kontext oder eine engere Suche. Außerdem liefert `search_products` höchstens 50 Produkte, ohne die Angabe `max_results` sogar nur 10. Die Antwort sagt nicht, dass Treffer weggelassen wurden.
 
 ## Offene Punkte im Team
 
 | Thema | Mit wem |
 |---|---|
-| Katalogstand in MongoDB Atlas mit `data/catalog.json` abgleichen. Die Messungen liefen mit der lokalen Datei | Person 1, 2, 3 |
+| Lesevergleich Atlas gegen `data/catalog.json` wiederholen. Rechnerisch gleich seit dem 14.12., siehe [Weitere Prüfungen](#weitere-prüfungen) | Person 1, 2, 3 |
+| Regel „fehlende Verfügbarkeit gilt als lieferbar“ bestätigen. Die Website zeigt dann „Lieferbar“, obwohl der Datensatz nichts dazu sagt | Person 1, 2 |
 | `search_products` meldet nicht, wenn die Trefferliste gekürzt ist. Ein Feld mit der Gesamtzahl der Treffer würde helfen, ändert aber die Schnittstelle und muss vor der Messreihe entschieden sein | Person 3, 5 |
-| Shop-Tests schlagen fehl, wenn `CATALOG_SOURCE=json` gesetzt ist (14 Tests) | Person 2 |
-| Bewertungsregeln für die Sollrechnung abstimmen, 20 Aufträge für den Testsatz | Person 5 |
+| Bewertungsregeln für die Sollrechnung abstimmen, mindestens 20 Aufträge mit Soll für den Testsatz | Person 5 |
 | Zusätzliche Forschungsfragen: Projektbeschreibung und Teamplan nennen mindestens eine, die Folien mindestens zwei | alle |
+
+Den Stand aller Rollen gegen die Projektbeschreibung zeigt [projektstand.md](projektstand.md).

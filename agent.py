@@ -721,7 +721,19 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     return args
 
 
-async def execute(order: str, args: argparse.Namespace, name: str = "lauf", quiet: bool = False) -> dict:
+def outcome(run: dict) -> str:
+    """Ergebnis eines Laufs für den Vergleich mit dem Soll: offer_id oder Status."""
+    offer, status = run["result"]["offer"], run["result"]["status"]
+    return offer["offer_id"] if offer and status == RECOMMENDATION else status
+
+
+def expected_outcome(expected_offer_id: str | None) -> str:
+    """Soll aus der Auftragsdatei. null heißt: kein passendes Angebot."""
+    return expected_offer_id or NO_MATCH
+
+
+async def execute(order: str, args: argparse.Namespace, name: str = "lauf", quiet: bool = False,
+                  extra: dict | None = None) -> dict:
     quiet = quiet or args.json
     if not quiet:
         print(f"AUFTRAG: {order}", flush=True)
@@ -732,6 +744,7 @@ async def execute(order: str, args: argparse.Namespace, name: str = "lauf", quie
             run = await run_order(order, llm, server_target(args.variant, args.mcp_url, log), variant=args.variant,
                                   mode=args.mode, max_rounds=args.max_rounds, on_event=None if quiet else print_live)
     run["order_id"] = name
+    run.update(extra or {})  # z. B. das Soll. Es kommt erst nach dem Lauf dazu, der Agent sieht es nie.
     path = save_run(run, name)
     if args.json:
         print(json.dumps(run, ensure_ascii=False, indent=2))
@@ -743,17 +756,16 @@ async def execute(order: str, args: argparse.Namespace, name: str = "lauf", quie
 async def execute_batch(args: argparse.Namespace) -> int:
     orders, errors, checked, correct = json.loads(args.orders.read_text(encoding="utf-8")), 0, 0, 0
     for item in orders:
+        expected = {"expected_offer_id": item["expected_offer_id"]} if "expected_offer_id" in item else None
         for number in range(1, args.repeat + 1):
-            # Das Soll-Ergebnis geht nie an den Agenten, es dient nur dem Vergleich danach.
-            run = await execute(item["order"], args, name=item["id"], quiet=True)
-            offer, status = run["result"]["offer"], run["result"]["status"]
-            got = offer["offer_id"] if offer and status == RECOMMENDATION else status
-            errors += status == ERROR
+            run = await execute(item["order"], args, name=item["id"], quiet=True, extra=expected)
+            got = outcome(run)
+            errors += run["result"]["status"] == ERROR
             verdict = ""
-            if "expected_offer_id" in item:
-                expected = item["expected_offer_id"] or NO_MATCH
-                checked, correct = checked + 1, correct + (got == expected)
-                verdict = "OK" if got == expected else f"ABWEICHUNG, Soll {expected}"
+            if expected:
+                expected_value = expected_outcome(expected["expected_offer_id"])
+                checked, correct = checked + 1, correct + (got == expected_value)
+                verdict = "OK" if got == expected_value else f"ABWEICHUNG, Soll {expected_value}"
             if not args.json:
                 print(f"{item['id']:<24} {number}/{args.repeat}  {got:<26} {run['seconds']:>6.1f} s  {verdict}", flush=True)
     if checked and not args.json:

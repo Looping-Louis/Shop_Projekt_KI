@@ -54,7 +54,7 @@ Der Kurzcheck prüft das Modell (und lädt es dabei in den Speicher), die Kontex
 
 ## Ablauf
 
-Die Aufträge 1 bis 3 reichen für eine kurze Vorführung. Mit Qwen und Variante B dauerten sie je 17 bis 54 Sekunden, der erste Lauf am längsten. Wer sie kurz vorher einmal durchlaufen lässt, wartet vor Publikum meist weniger. Die Wartezeit eignet sich, um die angezeigten Vorgaben und MCP-Aufrufe zu erklären. Das Soll wurde unabhängig vom Agenten direkt aus `data/catalog.json` berechnet. Nach Änderungen am Katalog muss es neu berechnet werden.
+Die Aufträge 1 bis 3 reichen für eine kurze Vorführung. Mit Qwen und Variante B dauerten sie je 17 bis 54 Sekunden, der erste Lauf am längsten. Zuletzt live geprüft am 15.12.2026: alle drei wie im Soll, B 44 bis 54 s, A 44 bis 73 s. Wer sie kurz vorher einmal durchlaufen lässt, wartet vor Publikum meist weniger. Die Wartezeit eignet sich, um die angezeigten Vorgaben und MCP-Aufrufe zu erklären. Das Soll wurde unabhängig vom Agenten direkt aus `data/catalog.json` berechnet, zuletzt am 15.12.2026 für den Stand mit 12 Produkten. Nach Änderungen am Katalog muss es neu berechnet werden.
 
 **1. Preis am wichtigsten**
 

@@ -68,7 +68,7 @@ Kurze Einträge zu Entscheidungen, Alternativen und Überraschungen. Stand: 12.1
 
 # Lernweg: KI-Einkaufsagent
 
-Entscheidungen und Ergebnisse stehen ausführlich in [agent.md](agent.md). Hier nur, was unterwegs überrascht hat. Stand: 13.12.2026.
+Entscheidungen und Ergebnisse stehen ausführlich in [agent.md](agent.md). Hier nur, was unterwegs überrascht hat. Stand: 15.12.2026.
 
 ## Verwendete Versionen
 
@@ -89,3 +89,11 @@ Entscheidungen und Ergebnisse stehen ausführlich in [agent.md](agent.md). Hier 
 - **Ollama schneidet lange Eingaben ab**, wenn die Kontextgröße zu klein ist. Über die OpenAI-kompatible Schnittstelle lässt sie sich nicht je Anfrage setzen, nur beim Start mit `OLLAMA_CONTEXT_LENGTH`. Der Kurzcheck prüft sie deshalb.
 - **Port 5000 ist auf macOS oft belegt** (AirPlay-Empfang). Die Vorführung nutzt 5001.
 - **Laufzeiten schwanken stark.** Nachts dauerten einzelne Läufe ein Mehrfaches, der Rechner lief dabei zeitweise im Akkubetrieb und im Ruhezustand. Wiederholte Aufträge sind schneller, weil Ollama den gemeinsamen Anfang der Eingabe zwischenspeichert.
+
+## Gesamtprüfung am 15.12.2026
+
+- **Nach dem Zusammenführen war die Testsuite rot, obwohl jeder Zweig für sich grün war.** Die Agenten-Tests stammten aus dem erweiterten Katalog vom 13.12. (13 Produkte, ausverkaufte Angebote, Lieferzeit „2-3 Tage“). Am 14.12. wurde der Katalog auf 12 Produkte zurückgesetzt. Beide Stände kamen sauber zusammen, aber die Tests passten nicht mehr dazu. Sonderfälle wie „ausverkauft“ und „ohne Angebote“ prüfen die Agenten-Tests deshalb jetzt auf dem synthetischen Testkatalog der MCP-Tests. Die echten Daten nutzen sie nur für Fälle, die es dort sicher gibt.
+- **Ein Format statt zwei.** `catalog.py` las noch das frühere flache Format, das nur Tests verwendeten. Seit es entfernt ist, gibt es eine Leseregel weniger. Ob das Verhalten gleich blieb, habe ich vorher und nachher an allen MCP-Antworten beider Varianten, allen Shop-Seiten und den Entscheidungen zu den Demo-Aufträgen verglichen: keine Abweichung.
+- **Erst messen, dann optimieren.** Laut Protokollen brauchen alle MCP-Aufrufe eines Auftrags zusammen etwa 0,03 s, das Sprachmodell den Rest der 10 bis 60 s. Ein Zwischenspeicher im Server hätte also nichts gebracht.
+- **Erst die Live-Vorführung zeigte einen neuen Fehler.** Alle Tests waren grün, trotzdem endete Demo-Auftrag 1 mit Qwen in einer Rückfrage. Qwen trug einen Aufpreis pro Werktag ein, den der Auftrag nicht nennt, und die neue Aufpreis-Regel fragte deshalb nach. Die Tests hatten diesen Fall nicht abgedeckt, weil das simulierte Modell solche Werte nur liefert, wenn ein Test sie vorgibt. Jetzt verwirft das Programm den Wert mit Hinweis, ein Test hält den Fall fest.
+- **Das Soll steht jetzt im Protokoll**, aber erst nach dem Lauf. So lassen sich Testreihen mit `scripts/auswertung.py` auszählen, ohne die Aufträge noch einmal zuzuordnen. Ein Test stellt sicher, dass der Agent das Soll nicht zu sehen bekommt.

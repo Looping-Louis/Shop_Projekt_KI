@@ -36,11 +36,26 @@ def _availability(offer: Offer) -> str:
     return {True: "in_stock", False: "out_of_stock"}.get(offer.in_stock, "unknown")
 
 
-def _delivery_fields(offer: Offer) -> dict:
-    # In beiden Varianten gleich: Lieferzeit in Werktagen als Spanne (in den Daten meist min = max).
+def _offer_fields(offer: Offer, with_total: bool) -> dict:
+    """Ein Angebot als Tool-Antwort. Der Gesamtpreis ist einer der Unterschiede zwischen A und B."""
+    fields = {
+        "offer_id": offer.id,
+        "seller": offer.merchant,
+        "price_eur": _euro(offer.item_price_cents),
+        "shipping_eur": _euro(offer.shipping_cents),
+    }
+    if with_total:
+        fields["total_price_eur"] = _euro(offer.total_cents)
     days = offer.delivery_days
-    return {"delivery_days_min": days[0] if days else None,
-            "delivery_days_max": days[1] if days else None}
+    return {
+        **fields,
+        # In beiden Varianten gleich: Lieferzeit in Werktagen als Spanne (in den Daten min = max).
+        "delivery_days_min": days[0] if days else None,
+        "delivery_days_max": days[1] if days else None,
+        "seller_rating": offer.merchant_rating,
+        "availability": _availability(offer),
+        "attributes": offer.features,
+    }
 
 
 def _get_product(catalog: Catalog, product_id: str) -> Product:
@@ -121,22 +136,7 @@ def get_offers_minimal(catalog: Catalog, product_id: str) -> dict:
     """
     product = _get_product(catalog, product_id)
     offers = sorted(catalog.offers_for(product.id), key=lambda offer: offer.id)
-    return {
-        "product_id": product.id,
-        "offers": [
-            {
-                "offer_id": offer.id,
-                "seller": offer.merchant,
-                "price_eur": _euro(offer.item_price_cents),
-                "shipping_eur": _euro(offer.shipping_cents),
-                **_delivery_fields(offer),
-                "seller_rating": offer.merchant_rating,
-                "availability": _availability(offer),
-                "attributes": offer.features,
-            }
-            for offer in offers
-        ],
-    }
+    return {"product_id": product.id, "offers": [_offer_fields(offer, with_total=False) for offer in offers]}
 
 
 # ---------------------------------------------------------------------------
@@ -187,20 +187,7 @@ def get_offers_rich(
         },
         "offers_total": len(all_offers),
         "offers_returned": len(selected),
-        "offers": [
-            {
-                "offer_id": offer.id,
-                "seller": offer.merchant,
-                "price_eur": _euro(offer.item_price_cents),
-                "shipping_eur": _euro(offer.shipping_cents),
-                "total_price_eur": _euro(offer.total_cents),
-                **_delivery_fields(offer),
-                "seller_rating": offer.merchant_rating,
-                "availability": _availability(offer),
-                "attributes": offer.features,
-            }
-            for offer in selected
-        ],
+        "offers": [_offer_fields(offer, with_total=True) for offer in selected],
     }
     if not all_offers:
         result["note"] = "Für dieses Produkt gibt es derzeit keine Angebote."

@@ -1,8 +1,10 @@
 """Tests für den Einkaufsagenten.
 
 Das Sprachmodell ist hier simuliert (FakeLlm), der MCP-Server ist echt und läuft in beiden
-Varianten auf data/catalog.json. Geprüft werden also Regeln, Ablauf und Fehlerwege, nicht die
-Qualität eines Modells. Läufe mit echtem Modell stehen in docs/agent.md.
+Varianten auf data/catalog.json. Sonderfälle, die es im echten Katalog nicht gibt (ausverkauft,
+ohne Angebote), laufen auf dem synthetischen Testkatalog aus test_mcp_server.py. Geprüft werden
+Regeln, Ablauf und Fehlerwege, nicht die Qualität eines Modells. Läufe mit echtem Modell stehen
+in docs/agent.md.
 """
 
 import ast
@@ -22,6 +24,7 @@ import agent
 import agent_policy as rules
 from agent_llm import Llm, LlmError, LlmSettings
 from mcp_server import build_server
+from test_mcp_server import SYNTHETIC_CATALOG
 
 ROOT = Path(agent.__file__).resolve().parent
 
@@ -69,13 +72,6 @@ class FakeLlm:
 
 
 class PolicyTest(unittest.TestCase):
-    def test_delivery_text(self):
-        cases = {"72h": (3, 3), "24h": (1, 1), "25 h": (2, 2), "2-3 Tage": (2, 3), "3–5 Werktage": (3, 5),
-                 "1 Werktag": (1, 1), "48 Stunden": (2, 2), "bald": None, "5-2 Tage": None, "": None, None: None}
-        for text, expected in cases.items():
-            with self.subTest(text=text):
-                self.assertEqual(rules.parse_delivery(text), expected)
-
     def test_numbers_in_german_text(self):
         self.assertEqual(rules.numbers_in("20.000 mAh für 23,90 € statt 24.80"), {20000, 23.9, 24.8})
 
@@ -160,6 +156,15 @@ class AgentTestCase(unittest.IsolatedAsyncioTestCase):
         logging.disable(logging.CRITICAL)
         self.addCleanup(logging.disable, logging.NOTSET)
 
+    def use_synthetic_catalog(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        path = Path(directory.name) / "catalog.json"
+        path.write_text(json.dumps(SYNTHETIC_CATALOG), encoding="utf-8")
+        env = patch.dict(os.environ, {"CATALOG_PATH": str(path)})
+        env.start()
+        self.addCleanup(env.stop)
+
     async def run_agent(self, llm, variant="B", mode="code", order="Testauftrag", **options) -> dict:
         run = await agent.run_order(order, llm, build_server(variant), variant=variant, mode=mode, **options)
         json.dumps(run)  # das Protokoll muss speicherbar sein
@@ -198,19 +203,24 @@ class CodeModeTest(AgentTestCase):
         await self.check(raw_policy(required_attributes=[{"attribute": "wireless_output_w", "op": "min", "value": 15}],
                                     preferences=prefer("total_price")), "PB-005-A2")
 
-    async def test_sold_out_cheapest_is_skipped(self):
-        await self.check(raw_policy(product_name="Fennvolt Work 20", preferences=prefer("total_price")), "PB-009-A2")
+    async def test_sold_out_and_unknown_availability_are_skipped(self):
+        self.use_synthetic_catalog()
+        runs = await self.check(raw_policy(product_name="Teil gemischt", preferences=prefer("total_price")), "T-1-A2")
+        violated = {item["offer_id"]: item["violated"] for item in runs[0]["evaluation"]["excluded"]}
+        self.assertEqual(violated, {"T-1-A1": ["ausverkauft"], "T-1-A3": ["Verfügbarkeit: keine Angabe"]})
 
-    async def test_delivery_range_counts_latest_day(self):
-        await self.check(raw_policy(product_name="Travel 20", max_delivery_days=2), "PB-007-A4")
+    async def test_deadline_and_exact_model_name(self):
+        runs = await self.check(raw_policy(product_name="Travel 20", max_delivery_days=2), "PB-007-A3")
+        self.assertIn("Travel 20 Pro", runs[0]["result"]["hint"])
 
     async def test_attribute_on_offer_level(self):
         await self.check(raw_policy(product_name="PicoPort Mini 10 Plus", required_attributes=[
             {"attribute": "color", "op": "equal", "value": "schwarz"}]), "PB-003-A2")
 
     async def test_product_without_offers_and_all_sold_out(self):
-        await self.check(raw_policy(product_name="Nuvora Magnet 10 Pro"), None)
-        runs = await self.check(raw_policy(product_name="Nuvora Magnet 5"), None)
+        self.use_synthetic_catalog()
+        await self.check(raw_policy(product_name="Ohne Angebote"), None)
+        runs = await self.check(raw_policy(product_name="Alles ausverkauft"), None)
         self.assertIn("ausverkauft", runs[0]["evaluation"]["excluded"][0]["violated"])
 
     async def test_unknown_model_is_not_replaced(self):
@@ -263,6 +273,22 @@ class DeliveryTradeoffTest(AgentTestCase):
         policy = rules.read_policy(raw_policy(max_total_price_eur=1), "Für jeden Werktag früher zahle ich 1 € mehr.")
         self.assertEqual(policy.delivery_day_value_cents, 100)
         self.assertIsNone(policy.max_total_price_eur)
+
+    def test_invented_rate_without_faster_delivery_is_ignored(self):
+        # So am 15.12.2026 live mit Qwen beim Demo-Auftrag "preis" passiert.
+        order = ("Ich möchte die Nuvora Slim 10. Sie darf inklusive Versand höchstens 27 Euro kosten und muss in "
+                 "spätestens vier Werktagen da sein. Am wichtigsten ist mir der Preis.")
+        policy = rules.read_policy(raw_policy(product_name="Nuvora Slim 10", max_total_price_eur=27, max_delivery_days=4,
+                                              delivery_day_value_cents=100, preferences=prefer("total_price")), order)
+        self.assertIsNone(policy.clarification)
+        self.assertIsNone(policy.delivery_day_value_cents)
+        self.assertEqual(policy.preferences, [("total_price", "hoch")])
+        self.assertIn("Aufpreis pro eingespartem Werktag", " ".join(policy.assumptions))
+
+    def test_unreadable_rate_for_faster_delivery_prompts_for_clarification(self):
+        policy = rules.read_policy(raw_policy(delivery_day_value_cents=100), "Für 2 € mehr darf sie zwei Tage früher kommen.")
+        self.assertIsNone(policy.delivery_day_value_cents)
+        self.assertIn("pro eingespartem Werktag", policy.clarification)
 
     def test_daily_usage_does_not_change_price_preference(self):
         order = "Ich suche eine Powerbank für die Nutzung an jedem Tag für höchstens 30 €."
@@ -360,12 +386,12 @@ class ModelModesTest(AgentTestCase):
     policy = raw_policy(product_name="Nuvora Magnet 10", max_total_price_eur=35, preferences=prefer("total_price"))
     fetch = [[("search_products", {"query": "Magnet 10"}), ("get_product_details", {"product_id": "PB-005"}),
               ("get_offers", {"product_id": "PB-005"})]]
-    wrong = {"result": "recommendation", "offer_id": "PB-005-A4", "total_price_eur": 24.9, "delivery_days_max": 7, "explanation": "x"}
+    wrong = {"result": "recommendation", "offer_id": "PB-005-A3", "total_price_eur": 34.9, "delivery_days_max": 1, "explanation": "x"}
     right = {"result": "recommendation", "offer_id": "PB-005-A2", "total_price_eur": 32.9, "delivery_days_max": 3, "explanation": "y"}
 
     async def test_model_mode_keeps_wrong_choice_but_logs_problems(self):
         run = await self.run_agent(FakeLlm(self.policy, self.fetch, decisions=[self.wrong]), "A", "model")
-        self.assertEqual(run["result"]["offer"]["offer_id"], "PB-005-A4")
+        self.assertEqual(run["result"]["offer"]["offer_id"], "PB-005-A3")
         self.assertEqual(len(run["attempts"][0]["problems"]), 2)  # über Budget, falscher Gesamtpreis
         self.assertTrue(all(call["caller"] == "model" for call in run["tool_calls"]))
         self.assertIn("nicht vom Programm geprüft", "\n".join(agent.result_lines(run, "http://shop")))
@@ -374,7 +400,7 @@ class ModelModesTest(AgentTestCase):
         llm = FakeLlm(self.policy, self.fetch, decisions=[self.wrong, self.right])
         run = await self.run_agent(llm, "A", "model+code")
         self.assertEqual((run["result"]["status"], run["result"]["offer"]["offer_id"]), (agent.RECOMMENDATION, "PB-005-A2"))
-        self.assertIn("37,80 €", llm.seen[-1][1][-1]["content"])
+        self.assertIn("36,80 €", llm.seen[-1][1][-1]["content"])
 
     async def test_checked_mode_rejects_after_second_failure(self):
         invented = {**self.wrong, "offer_id": "PB-005-A9"}
@@ -430,6 +456,25 @@ class DialogTest(unittest.TestCase):
 
         for client in clients:
             client.close.assert_awaited_once()
+
+
+class BatchTest(unittest.TestCase):
+    def test_expected_result_is_logged_only_after_the_run(self):
+        run = {"result": {"status": agent.RECOMMENDATION, "offer": {"offer_id": "PB-006-A1"}}, "seconds": 1.0}
+        with tempfile.TemporaryDirectory() as directory:
+            orders = Path(directory) / "auftraege.json"
+            orders.write_text(json.dumps([{"id": "preis", "order": "Auftrag", "expected_offer_id": "PB-006-A1"}]))
+            with (
+                contextlib.redirect_stdout(io.StringIO()) as output,
+                patch.object(agent, "RUNS_DIR", Path(directory)),
+                patch.object(agent, "run_order", AsyncMock(return_value=run)) as run_order,
+                patch("agent_llm.openai.AsyncOpenAI", return_value=SimpleNamespace(close=AsyncMock())),
+            ):
+                self.assertEqual(agent.main(["--orders", str(orders)]), 0)
+            saved = json.loads(next(Path(directory).glob("*_preis.json")).read_text(encoding="utf-8"))
+        self.assertNotIn("PB-006-A1", repr(run_order.call_args))
+        self.assertEqual(saved["expected_offer_id"], "PB-006-A1")
+        self.assertIn("1 von 1 Läufen wie erwartet", output.getvalue())
 
 
 class SeparationTest(unittest.TestCase):

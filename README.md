@@ -10,12 +10,12 @@ Im Projektverzeichnis mit Python ab Version 3.10 ausführen.
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 export CATALOG_SOURCE=json        # lokale Datei statt MongoDB (siehe unten)
-.venv/bin/python -m flask --app app run
+.venv/bin/python -m flask --app app run --port 5001
 ```
 
 Unter Windows heißt der Interpreter `.venv\Scripts\python`, und die Variable wird in PowerShell mit `$env:CATALOG_SOURCE = "json"` gesetzt.
 
-Der Katalog ist unter [http://127.0.0.1:5000/](http://127.0.0.1:5000/) erreichbar.
+Der Katalog ist unter [http://127.0.0.1:5001/](http://127.0.0.1:5001/) erreichbar. Port 5001 statt Flasks Standard 5000, weil macOS 5000 oft für AirPlay belegt. Die Shop-Links des Agenten zeigen ebenfalls auf 5001 (`SHOP_URL`).
 
 ## Datenquelle
 
@@ -78,7 +78,7 @@ Das folgende Beispiel zeigt ein Produkt mit zwei Angeboten.
 }
 ```
 
-Der Katalogzugriff unterstützt weiterhin das bisherige Format mit einer separaten `offers`-Liste. Dort verweist `product_id` auf das Produkt. Die entsprechenden Felder heißen `merchant`, `item_price_cents`, `delivery_days`, `merchant_rating` und `features`. `delivery_days` ist ein Intervall in Werktagen, etwa `[2, 4]`.
+Andere Formate liest `catalog.py` nicht. Das frühere Format mit einer separaten `offers`-Liste nutzten nur noch Tests und wurde am 15.12.2026 entfernt.
 
 ## Gemeinsamer Katalogzugriff
 
@@ -185,6 +185,7 @@ export CATALOG_SOURCE=json
 .venv/bin/python agent.py "Nuvora Slim 10, höchstens 27 Euro, in 4 Werktagen, der Preis ist am wichtigsten"
 .venv/bin/python agent.py                                  # Dialog
 .venv/bin/python agent.py --orders demo/auftraege.json --repeat 3   # Testreihe mit Protokollen in laeufe/
+.venv/bin/python scripts/auswertung.py                     # Protokolle als Tabellen (Läufe, richtig, Fehler, Dauer)
 ```
 
 Den MCP-Server startet der Agent selbst. Mit `--variant A|B` wählt man die Schnittstelle, mit `--mode code|model+code|model`, wer die Vorgaben prüft.
@@ -195,15 +196,19 @@ Den MCP-Server startet der Agent selbst. Mit `--variant A|B` wählt man die Schn
 ## Tests
 
 ```sh
-env -u CATALOG_SOURCE .venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python -m unittest discover -s tests -v
 ```
 
-`env -u` entfernt `CATALOG_SOURCE` für diesen Aufruf. Die Shop-Tests erwarten die Standardquelle MongoDB und schlagen sonst fehl, wenn in der Shell `CATALOG_SOURCE=json` gesetzt ist.
+Die Tests setzen ihre Datenquelle selbst und laufen deshalb unabhängig davon, ob in der Shell `CATALOG_SOURCE` gesetzt ist. Sie brauchen weder Netz noch Sprachmodell.
 
-Die Shop-Tests ersetzen MongoDB durch eine Fake-Collection. Die MCP-Tests ([tests/test_mcp_server.py](tests/test_mcp_server.py)) sprechen beide Varianten über den In-Memory-Client des SDK an und nutzen die echte `data/catalog.json`. Die Agenten-Tests ([tests/test_agent.py](tests/test_agent.py)) verwenden denselben echten Server, aber ein simuliertes Sprachmodell.
+- Shop-Tests ([tests/test_shop.py](tests/test_shop.py)): MongoDB ist durch eine Fake-Collection ersetzt.
+- MCP-Tests ([tests/test_mcp_server.py](tests/test_mcp_server.py)): beide Varianten über den In-Memory-Client des SDK, mit der echten `data/catalog.json`. Sonderfälle wie „ausverkauft“ und „ohne Angebote“ laufen auf einem kleinen synthetischen Testkatalog.
+- Agenten-Tests ([tests/test_agent.py](tests/test_agent.py)): derselbe echte Server, aber ein simuliertes Sprachmodell.
+- [tests/test_auswertung.py](tests/test_auswertung.py): das Auswertungsskript mit künstlichen Protokollen.
 
 ## Weitere Dokumentation
 
+- [docs/projektstand.md](docs/projektstand.md): Anforderungen je Rolle, was erfüllt ist und was fehlt
 - [docs/agent.md](docs/agent.md): KI-Einkaufsagent
 - [docs/demo.md](docs/demo.md): Vorführung
 - [docs/mcp_varianten.md](docs/mcp_varianten.md): Unterschiede A/B und Hypothesen
