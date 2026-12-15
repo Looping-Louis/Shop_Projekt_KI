@@ -29,7 +29,7 @@ ROOT = Path(agent.__file__).resolve().parent
 def raw_policy(**changes) -> dict:
     data = {"product_name": None, "brand": None, "max_total_price_eur": None, "max_delivery_days": None,
             "min_seller_rating": None, "required_attributes": [], "preferences": [], "wished_attributes": [],
-            "uncheckable_requirements": [], "ambiguities": []}
+            "uncheckable_requirements": [], "ambiguities": [], "delivery_day_value_cents": None}
     return {**data, **changes}
 
 
@@ -216,6 +216,60 @@ class CodeModeTest(AgentTestCase):
     async def test_unknown_model_is_not_replaced(self):
         runs = await self.check(raw_policy(product_name="Nuvora Slim 50"), None)
         self.assertIn("gibt es im Shop nicht", runs[0]["result"]["hint"])
+
+
+class DeliveryTradeoffTest(AgentTestCase):
+    async def test_euro_per_saved_workday_changes_winner(self):
+        order = ("Ich suche die Teralume Travel 20 ohne „Pro“. Für jeden Werktag früherer Lieferung "
+                 "bin ich bereit, {} € mehr zu zahlen. Wähle das für mich beste Angebot.")
+        cases = ((1, None, "PB-007-A3", 3080), (3, 100, "PB-007-A4", 3190))
+        for rate, model_rate, expected_offer, expected_cost in cases:
+            for variant in ("A", "B"):
+                with self.subTest(rate=rate, variant=variant):
+                    policy = raw_policy(product_name="Teralume Travel 20", delivery_day_value_cents=model_rate,
+                                        preferences=prefer("delivery_time"))
+                    run = await self.run_agent(FakeLlm(policy), variant, order=order.format(rate))
+                    self.assertEqual(run["policy"]["delivery_day_value_cents"], rate * 100)
+                    self.assertEqual(run["result"]["status"], agent.RECOMMENDATION)
+                    self.assertEqual(run["result"]["offer"]["offer_id"], expected_offer)
+                    self.assertEqual(run["result"]["offer"]["comparison_total_cents"], expected_cost)
+                    self.assertEqual(len(run["evaluation"]["ranking"]), 4)
+                    self.assertIn("Vergleichswert", "\n".join(agent.result_lines(run, "http://shop")))
+
+    async def test_ambiguous_rate_prompts_for_clarification(self):
+        policy = raw_policy(product_name="Teralume Travel 20", delivery_day_value_cents=100)
+        for amount in ("1 € oder 3 €", "1 bis 3 €", "1–3 €", ""):
+            with self.subTest(amount=amount):
+                run = await self.run_agent(FakeLlm(policy), order=f"Teralume Travel 20. Pro Werktag früher zahle ich {amount} mehr.")
+                self.assertEqual(run["result"]["status"], agent.CLARIFICATION)
+                self.assertIsNone(run["result"]["offer"])
+                self.assertFalse(run["tool_calls"])
+                self.assertIn("vollständigen Auftrag", "\n".join(agent.result_lines(run, "http://shop")))
+
+    def test_explicit_budget_and_latest_delivery_still_apply(self):
+        order = "Maximal 30 € inklusive Versand. Je eingespartem Werktag zahle ich 1,50 € mehr."
+        policy = rules.read_policy(raw_policy(max_total_price_eur=30), order)
+        result = agent.evaluate([offer("fast", 2900, 100, days=(2, 4)),
+                                 offer("slow", 2850, days=(3, 3)),
+                                 offer("over-budget", 3001, days=(1, 1)),
+                                 offer("no-eta", 2500, days=None),
+                                 offer("no-total", 2000, shipping=None)], policy)
+        self.assertEqual(policy.delivery_day_value_cents, 150)
+        self.assertEqual([(row["offer_id"], row["comparison_total_cents"]) for row in result["ranking"]],
+                         [("slow", 3150), ("fast", 3450)])
+        self.assertEqual({row["offer_id"] for row in result["excluded"]}, {"over-budget", "no-eta", "no-total"})
+
+    def test_model_cannot_turn_day_rate_into_budget(self):
+        policy = rules.read_policy(raw_policy(max_total_price_eur=1), "Für jeden Werktag früher zahle ich 1 € mehr.")
+        self.assertEqual(policy.delivery_day_value_cents, 100)
+        self.assertIsNone(policy.max_total_price_eur)
+
+    def test_daily_usage_does_not_change_price_preference(self):
+        order = "Ich suche eine Powerbank für die Nutzung an jedem Tag für höchstens 30 €."
+        policy = rules.read_policy(raw_policy(max_total_price_eur=30), order)
+        self.assertIsNone(policy.delivery_day_value_cents)
+        self.assertIsNone(policy.clarification)
+        self.assertEqual(policy.preferences, [("total_price", "hoch")])
 
 
 class FlowTest(AgentTestCase):

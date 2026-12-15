@@ -34,7 +34,7 @@ In den beiden Modellmodi lädt das Programm keine fehlenden Angebote nach. So bl
 
 **Der Begründungstext wird geprüft.** Verworfen wird ein Text mit Zahlen, die nicht in den Daten stehen, mit einem falschen „günstigste“ oder „schnellste“ oder mit Tagesabständen („zwei Tage länger“), weil die Modelle dabei Abstand und Richtung verwechseln. Das Modell bekommt einmal eine Rückmeldung. Danach erscheint ein Text aus dem Programm, der als solcher gekennzeichnet ist.
 
-**Drei getrennte Ergebnisse:** Empfehlung, kein passendes Angebot (mit den knappsten Alternativen) und technischer Fehler (mit Stelle, Exit-Code 2).
+Das Ergebnis kann eine Empfehlung, kein passendes Angebot mit den knappsten Alternativen, eine Rückfrage, eine abgelehnte Modellentscheidung oder ein technischer Fehler mit Exit-Code 2 sein.
 
 **Lokales Modell als Standard.** Es kostet nichts, braucht kein Internet und liefert mit festem Seed ähnliche Läufe. Andere Anbieter mit OpenAI-kompatibler Schnittstelle sind über Umgebungsvariablen einstellbar.
 
@@ -49,6 +49,7 @@ Diese Regeln muss die Sollrechnung der Versuche teilen, sonst weichen Soll und A
 - Technische Merkmale stehen am Produkt, Farbe und beigelegtes Kabel am Angebot.
 - Vorlieben ergeben eine gewichtete Summe: hoch 3, mittel 2, niedrig 1. Je Kriterium bekommt das beste passende Angebot 1 Punkt, das schlechteste 0, dazwischen linear.
 - Ohne Vorliebe zählt der Gesamtpreis. Die Ausgabe nennt diese Annahme.
+- Bei einem festen Aufpreis pro eingespartem Werktag vergleicht das Programm in jedem Modus alle passenden Angebote über MCP. Der Vergleichswert ist der Gesamtpreis inklusive Versand plus Aufpreis mal (späteste Lieferzeit in Werktagen minus eins). Weitere Vorlieben zählen bei gleichem Vergleichswert. Angebote ohne bekannten Gesamtpreis oder Lieferzeit scheiden aus. Bei einem mehrdeutigen Betrag fragt der Agent nach.
 - Gleichstand: Gesamtpreis, Lieferzeit, Händlerbewertung, `offer_id`.
 - Ein genauer Modellname gewinnt: „Travel 20“ ist nicht „Travel 20 Pro“.
 
@@ -75,7 +76,7 @@ Jeder Lauf ergibt eine Datei in `laeufe/` (steht in `.gitignore`):
 | `tool_calls` | alle MCP-Aufrufe mit Argumenten, Antwort, Dauer und `caller` (`model` oder `code`) |
 | `evaluation` | Modus `code`: Rangfolge mit Punkten, ausgeschlossene Angebote mit Gründen |
 | `attempts` | Modellmodi: jede Wahl des Modells mit gefundenen Problemen |
-| `result` | `status` (`empfehlung`, `kein_passendes_angebot`, `pruefung_nicht_bestanden`, `technischer_fehler`) und Angebot |
+| `result` | `status` (`empfehlung`, `kein_passendes_angebot`, `rueckfrage`, `pruefung_nicht_bestanden`, `technischer_fehler`) und Angebot |
 | `answer` | Begründung, `source` (`model` oder `code`), verworfene Texte |
 | `llm_calls`, `seconds`, `error` | Dauer und Tokenzahl je Modellaufruf, Gesamtdauer, Fehlerstelle |
 

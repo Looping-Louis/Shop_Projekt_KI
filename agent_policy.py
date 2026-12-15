@@ -77,6 +77,8 @@ class Policy:
     uncheckable: list[str] = field(default_factory=list)  # gefordert, aber im Shop ohne Datenfeld
     ambiguities: list[str] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)  # Annahmen und Warnungen des Programms
+    delivery_day_value_cents: int | None = None  # Aufpreis pro eingespartem Werktag
+    clarification: str | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -106,6 +108,7 @@ POLICY_SCHEMA = {
         "max_total_price_eur": _nullable("number"),
         "max_delivery_days": _nullable("integer"),
         "min_seller_rating": _nullable("number"),
+        "delivery_day_value_cents": _nullable("integer"),
         "required_attributes": {"type": "array", "items": _condition_schema(False)},
         "preferences": {"type": "array", "items": {
             "type": "object",
@@ -123,6 +126,15 @@ POLICY_SCHEMA["required"] = list(POLICY_SCHEMA["properties"])
 NUMBER_WORDS = {"ein": 1, "eine": 1, "einem": 1, "einen": 1, "einer": 1, "zwei": 2, "drei": 3,
                 "vier": 4, "fünf": 5, "sechs": 6, "sieben": 7, "acht": 8, "neun": 9, "zehn": 10,
                 "morgen": 1, "übermorgen": 2}
+DAY = r"(?:werk|arbeits)?tag(?:e[ns]?|s)?\b"
+PER_DAY = re.compile(rf"(?:\b(?:pro|je|jed(?:en|em|er))\b|/)\s*"
+                     rf"(?:(?:eingespart|früher|zusätzlich)\w*\s+)?{DAY}"
+                     rf"|\b(?:1|ein(?:en|em)?)\s+{DAY}\s+(?:früher|schneller)\b", re.I)
+MONEY_NUMBER = r"[+−-]?\d+(?:[.,]\d+)?|ein(?:e[rmn]?)?|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn"
+MONEY_UNIT = r"€|(?:euro|eur|cent)\b"
+MONEY = re.compile(rf"(?<![\w.,])({MONEY_NUMBER})\s*({MONEY_UNIT})", re.I)
+MONEY_RANGE = re.compile(rf"(?<![\w.,])(?:{MONEY_NUMBER})\s*(?:bis|oder|[-–—])\s*"
+                         rf"(?:{MONEY_NUMBER})\s*(?:{MONEY_UNIT})", re.I)
 
 
 def numbers_in(text: str) -> set[float]:
@@ -168,6 +180,38 @@ def _read_condition(record: dict) -> Condition | None:
     return Condition(attribute, "equal", value.strip()) if isinstance(value, str) and value.strip() else None
 
 
+def _money_amounts(text: str) -> set[Decimal | None]:
+    amounts: set[Decimal | None] = set()
+    for token, unit in MONEY.findall(text.lower()):
+        if re.search(r"[.,]\d{3,}$", token):
+            amounts.add(None)  # Dezimal- und Tausendertrennzeichen sind hier mehrdeutig.
+            continue
+        number = Decimal(str(NUMBER_WORDS.get(token, token)).replace(",", ".").replace("−", "-"))
+        amounts.add(number if unit == "cent" else 100 * number)
+    return amounts
+
+
+def _read_delivery_tradeoff(order: str, model_value: int | None) -> tuple[int | None, str | None, str]:
+    """Ein eindeutiger Betrag im Auftrag hat Vorrang vor der Modellausgabe."""
+    clauses = re.split(r"(?<=[.!?;])\s+|\n+|\s+aber\s+|\s+und\s+(?=höchstens\b|maximal\b)", order.lower())
+    tradeoff = [clause for clause in clauses if PER_DAY.search(clause)
+                and re.search(r"\b(?:früher|schneller|eingespart|lieferzeit)\w*\b", clause)
+                and (MONEY.search(clause) or re.search(r"\b(?:zahl\w*|aufpreis|mehrkosten|wert)\b", clause))]
+    if not tradeoff and (model_value is None or not MONEY.search(order)
+                         or not re.search(r"\b(?:liefer|werktag|tag|früh|schnell)\w*", order, re.I)):
+        return None, None, order
+    tradeoff_text = " ".join(tradeoff)
+    amounts = _money_amounts(tradeoff_text)
+    unclear_direction = re.search(
+        r"\b(?:kein\w* aufpreis|keine mehrkosten|nicht bereit|rabatt|abzug|später\w*|langsamer\w*)\b", tradeoff_text)
+    if len(amounts) == 1 and not MONEY_RANGE.search(tradeoff_text) and not unclear_direction:
+        amount = amounts.pop()
+        if amount is not None and amount >= 0 and amount == amount.to_integral_value():
+            return int(amount), None, " ".join(clause for clause in clauses if clause not in tradeoff)
+    return None, ("Wie viel dürfen Sie pro eingespartem Werktag mehr zahlen? "
+                  "Bitte geben Sie den vollständigen Auftrag mit einem eindeutigen Betrag erneut ein."), order
+
+
 def read_policy(data: dict, order: str) -> Policy:
     """Macht aus der Modellausgabe geprüfte Vorgaben und notiert, was dabei auffällt."""
     policy = Policy(ambiguities=[text for text in data.get("ambiguities", []) if text.strip()],
@@ -177,6 +221,8 @@ def read_policy(data: dict, order: str) -> Policy:
     name = re.sub(r"\bpower\s*banks?\b", "", data.get("product_name") or "", flags=re.I).strip(" -,\"„“")
     policy.product_name = name or None
     policy.brand = (data.get("brand") or "").strip() or None
+    policy.delivery_day_value_cents, policy.clarification, other_clauses = _read_delivery_tradeoff(
+        order, data.get("delivery_day_value_cents"))
 
     in_order = _numbers_in_order(order)
 
@@ -192,6 +238,10 @@ def read_policy(data: dict, order: str) -> Policy:
         if value < 0 or (value == 0 and key != "max_delivery_days"):
             policy.assumptions.append(f"{label} {format_number(value)} ist kein sinnvoller Wert und wurde ignoriert.")
             continue
+        if key == "max_total_price_eur" and policy.delivery_day_value_cents is not None:
+            budget_cents = to_cents(value)
+            if budget_cents == policy.delivery_day_value_cents and budget_cents not in _money_amounts(other_clauses):
+                continue  # Der genannte Aufpreis ist kein Höchstpreis für das ganze Angebot.
         setattr(policy, key, value)
         check_number(label, value)
 
@@ -206,6 +256,8 @@ def read_policy(data: dict, order: str) -> Policy:
 
     seen = set()
     for record in data.get("preferences", []):
+        if policy.delivery_day_value_cents is not None and record["criterion"] in ("total_price", "delivery_time"):
+            continue  # Preis und Lieferzeit werden bereits gemeinsam in Cent verglichen.
         if record["criterion"] not in seen:
             seen.add(record["criterion"])
             policy.preferences.append((record["criterion"], record["weight"]))
@@ -215,7 +267,7 @@ def read_policy(data: dict, order: str) -> Policy:
         if condition and condition not in policy.required and condition not in [w for w, _ in policy.wishes]:
             policy.wishes.append((condition, record["weight"]))
 
-    if not policy.preferences and not policy.wishes:
+    if not policy.preferences and not policy.wishes and policy.delivery_day_value_cents is None and not policy.clarification:
         policy.preferences.append(("total_price", "hoch"))
         policy.assumptions.append("Keine Präferenz genannt. Unter den passenden Angeboten zählt der Gesamtpreis.")
     return policy
@@ -356,18 +408,17 @@ def check_offer(offer: Offer, policy: Policy) -> tuple[list[str], list[str]]:
         (met if ok else violated).append(text)
 
     add(offer.in_stock is True, {True: "lieferbar", False: "ausverkauft", None: "Verfügbarkeit: keine Angabe"}[offer.in_stock])
-    if policy.max_total_price_eur is not None:
-        limit, total = to_cents(policy.max_total_price_eur), offer.total_cents
-        if total is None:
-            add(False, "Gesamtpreis: keine Angabe")
-        else:
-            add(total <= limit, f"{format_euro(total)} inkl. Versand bei höchstens {format_euro(limit)}")
-    if policy.max_delivery_days is not None:
-        if offer.delivery_days is None:
-            add(False, "Lieferzeit: keine Angabe")
-        else:
-            add(offer.delivery_days[1] <= policy.max_delivery_days,
-                f"Lieferung in {format_days(offer.delivery_days)} bei höchstens {policy.max_delivery_days}")
+    total = offer.total_cents
+    if total is None and (policy.max_total_price_eur is not None or policy.delivery_day_value_cents is not None):
+        add(False, "Gesamtpreis: keine Angabe")
+    elif total is not None and policy.max_total_price_eur is not None:
+        limit = to_cents(policy.max_total_price_eur)
+        add(total <= limit, f"{format_euro(total)} inkl. Versand bei höchstens {format_euro(limit)}")
+    if offer.delivery_days is None and (policy.max_delivery_days is not None or policy.delivery_day_value_cents is not None):
+        add(False, "Lieferzeit: keine Angabe")
+    elif offer.delivery_days is not None and policy.max_delivery_days is not None:
+        add(offer.delivery_days[1] <= policy.max_delivery_days,
+            f"Lieferung in {format_days(offer.delivery_days)} bei höchstens {policy.max_delivery_days}")
     if policy.min_seller_rating is not None:
         if offer.seller_rating is None:
             add(False, "Händlerbewertung: keine Angabe")
@@ -392,9 +443,10 @@ def _tie_break(offer: Offer) -> tuple:
             -(offer.seller_rating or 0), offer.offer_id)
 
 
-def rank(offers: list[Offer], policy: Policy) -> list[tuple[float, Offer]]:
+def rank(offers: list[Offer], policy: Policy) -> list[tuple[int | float, Offer]]:
     """Gewichtete Summe: je Kriterium 1 für den besten, 0 für den schlechtesten Wert im Feld.
 
+    Bei einem festen Aufpreis pro Werktag ist der Vergleichswert stattdessen in Cent.
     Verglichen wird nur unter den Angeboten, die alle harten Vorgaben erfüllen.
     Unbekannte Werte bekommen 0 Punkte.
     """
@@ -418,6 +470,12 @@ def rank(offers: list[Offer], policy: Policy) -> list[tuple[float, Offer]]:
             if _meets(condition, offer)[0]:
                 scores[offer.offer_id] += WEIGHTS[weight]
     ranked = [(round(scores[offer.offer_id] / total_weight, 6), offer) for offer in offers]
+    rate = policy.delivery_day_value_cents
+    if rate is not None:
+        costs = [(offer.total_cents + rate * (offer.delivery_days[1] - 1), score, offer)
+                 for score, offer in ranked if offer.total_cents is not None and offer.delivery_days is not None]
+        costs.sort(key=lambda item: (item[0], -item[1], _tie_break(item[2])))
+        return [(cost, offer) for cost, _, offer in costs]
     return sorted(ranked, key=lambda item: (-item[0], _tie_break(item[1])))
 
 
