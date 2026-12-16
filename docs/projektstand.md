@@ -8,7 +8,7 @@ Stand: 15.12.2026, Code von `main` (fa923b3) mit den Änderungen der Gesamtprüf
 
 | Übergang | Stand | Beleg |
 |---|---|---|
-| Katalog → Shop und MCP-Server | erfüllt. Beide lesen über dieselbe Datenschicht, dieselbe Quelle (`CATALOG_SOURCE=json` oder `mongodb`) | [catalog.py](../catalog.py), [tests/test_shop.py](../tests/test_shop.py), [tests/test_mcp_server.py](../tests/test_mcp_server.py) |
+| Katalog → Shop und MCP-Server | erfüllt. Auf Render lesen beide über dieselbe Datenschicht aus MongoDB Atlas. Lokale Demos können `CATALOG_SOURCE=json` setzen | [catalog.py](../catalog.py), [tests/test_shop.py](../tests/test_shop.py), [tests/test_mcp_server.py](../tests/test_mcp_server.py) |
 | Shop und MCP zeigen dieselben Werte | erfüllt | [scripts/demo_check.py](../scripts/demo_check.py) vergleicht die Angebote des Demo-Produkts, [agent.md](agent.md#weitere-prüfungen) vier Empfehlungen mit der Shop-Seite |
 | MCP → Agent | erfüllt. Der Agent importiert keine Shop-Module, ein Test sichert das ab | [tests/test_agent.py](../tests/test_agent.py), [agent.md](agent.md) |
 | MongoDB Atlas | teilweise. Lesen funktioniert. Der am 13.12. gemessene Atlas-Stand ergibt seit dem 14.12. rechnerisch denselben Katalog wie die lokale Datei, der Lesevergleich steht noch aus. Der Agent lief nie gegen Atlas | [agent.md](agent.md#weitere-prüfungen) |
@@ -19,8 +19,8 @@ Stand: 15.12.2026, Code von `main` (fa923b3) mit den Änderungen der Gesamtprüf
 
 | Anforderung | Stand | Beleg |
 |---|---|---|
-| Eine Kategorie, mindestens 10 Produkte mit je 2 bis 4 Angeboten | erfüllt: Powerbanks, 12 Produkte, 36 Angebote (10 × 3, 1 × 2, 1 × 4) | [data/catalog.json](../data/catalog.json) |
-| Preis, Versand, Lieferzeit, Händlerbewertung, Merkmale | erfüllt, bei allen Angeboten vorhanden | [data/catalog.json](../data/catalog.json), [README.md](../README.md) |
+| Eine Kategorie, mindestens 10 Produkte mit je 2 bis 4 Angeboten | erfüllt: Powerbanks, 12 Produkte, 36 Angebote (10 × 3, 1 × 2, 1 × 4) | [Demokatalog](../tests/fixtures/demo_catalog.json) |
+| Preis, Versand, Lieferzeit, Händlerbewertung, Merkmale | erfüllt, bei allen Angeboten vorhanden | [Demokatalog](../tests/fixtures/demo_catalog.json), [README.md](../README.md) |
 | Gemeinsame Datenstruktur | erfüllt, ein verschachteltes Format für Datei und MongoDB | [README.md](../README.md) |
 | Fallstricke | teilweise: niedriger Artikelpreis mit hohem Versand (9 Produkte) und ähnlich klingende Modelle. „Uneinheitliche Angaben“ nennt die Projektbeschreibung als Beispiel, sie wurden am 12.12. bewusst entfernt. Das muss im Bericht begründet werden | [fallstricke.md](fallstricke.md) |
 
@@ -95,6 +95,6 @@ Stand: 15.12.2026, Code von `main` (fa923b3) mit den Änderungen der Gesamtprüf
 2. **Forschungsfragen** (alle): weitere Frage wählen, Zahl klären.
 3. **Versuche** (Person 5): Testsatz mehrfach mit mindestens zwei Modellen und beiden Varianten. Kostenpflichtige Läufe vorher abstimmen. Die fünf Demo-Aufträge kosteten mit `gpt-4o-mini` rund 0,8 US-Cent.
 4. **Auswertung, Business-Bezug, Bericht** (Person 6), mit [scripts/auswertung.py](../scripts/auswertung.py) als Ausgangspunkt.
-5. **Atlas** (Person 1 bis 3): Lesevergleich gegen `data/catalog.json` wiederholen und die Verfügbarkeitsregel entscheiden.
+5. **Atlas** (Person 1 bis 3): Lesevergleich mit dem Demokatalog wiederholen und die Verfügbarkeitsregel entscheiden. [Demokatalog](../tests/fixtures/demo_catalog.json)
 6. **Lernweg** (Person 1, 2, 5, 6): eigene Einträge in [lernweg.md](lernweg.md).
 7. **Präsentation** (alle), Demo nach [demo.md](demo.md).

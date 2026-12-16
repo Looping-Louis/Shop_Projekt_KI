@@ -11,7 +11,7 @@ Vom frei formulierten Auftrag bis zur begründeten Empfehlung. Aufbau und Regeln
 | Shop-Website | Werte vor Publikum abgleichen | Agent läuft weiter, Abgleich nur über die angezeigten Werte |
 | gleiche `CATALOG_SOURCE` für Agent und Shop | gleiche Angebote in beiden | der Kurzcheck meldet die Abweichung |
 
-Mit `CATALOG_SOURCE=json` und lokalem Modell braucht die Vorführung kein Internet.
+Mit `CATALOG_SOURCE=json` lädt der lokale MCP-Server synthetische Demodaten. Zusammen mit einem lokalen Modell läuft die Vorführung offline. [Demokatalog](../tests/fixtures/demo_catalog.json)
 
 ## Einmalig vorbereiten (macOS)
 
@@ -54,7 +54,7 @@ Der Kurzcheck prüft das Modell (und lädt es dabei in den Speicher), die Kontex
 
 ## Ablauf
 
-Die Aufträge 1 bis 3 reichen für eine kurze Vorführung. Mit Qwen und Variante B dauerten sie je 17 bis 54 Sekunden, der erste Lauf am längsten. Zuletzt live geprüft am 15.12.2026: alle drei wie im Soll, B 44 bis 54 s, A 44 bis 73 s. Wer sie kurz vorher einmal durchlaufen lässt, wartet vor Publikum meist weniger. Die Wartezeit eignet sich, um die angezeigten Vorgaben und MCP-Aufrufe zu erklären. Das Soll wurde unabhängig vom Agenten direkt aus `data/catalog.json` berechnet, zuletzt am 15.12.2026 für den Stand mit 12 Produkten. Nach Änderungen am Katalog muss es neu berechnet werden.
+Die Aufträge 1 bis 3 reichen für eine kurze Vorführung. Mit Qwen und Variante B dauerten sie je 17 bis 54 Sekunden, der erste Lauf am längsten. Zuletzt live geprüft am 15.12.2026: alle drei wie im Soll, B 44 bis 54 s, A 44 bis 73 s. Wer sie kurz vorher einmal durchlaufen lässt, wartet vor Publikum meist weniger. Die Wartezeit eignet sich, um die angezeigten Vorgaben und MCP-Aufrufe zu erklären. Das Soll wurde unabhängig vom Agenten aus dem lokalen Demokatalog berechnet, zuletzt am 15.12.2026 für den Stand mit 12 Produkten. Nach Änderungen am Demokatalog muss es neu berechnet werden. [Demokatalog](../tests/fixtures/demo_catalog.json)
 
 **1. Preis am wichtigsten**
 

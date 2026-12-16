@@ -16,7 +16,7 @@ Kurze Einträge zu Entscheidungen, Alternativen und Überraschungen. Stand: 12.1
 
 - Flask-Shop mit `catalog.py` als gemeinsamer Datenschicht. Das Modul war schon dafür gedacht, dass der „spätere MCP-Server“ `load_catalog()` importiert.
 - Seit dem letzten Merge las `catalog.py` **nur noch aus MongoDB Atlas**. Ohne `MONGODB_URI` lief nichts, die README beschrieb aber noch die JSON-Datei.
-- `data/catalog.json` enthielt 12 synthetische Powerbanks mit je 2–4 Angeboten. Ein Feld für die Verfügbarkeit fehlte.
+- Der damalige lokale Demokatalog enthielt 12 synthetische Powerbanks mit je 2–4 Angeboten. Ein Feld für die Verfügbarkeit fehlte.
 - `tests/test_shop.py` war nach dem Mongo-Umbau falsch eingerückt und lief gar nicht. Ich habe das in einem eigenen Commit repariert, ohne Inhalt zu ändern.
 
 ## Entscheidungen

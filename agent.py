@@ -37,6 +37,9 @@ from agent_llm import Llm, LlmError, LlmSettings
 
 ROOT = Path(__file__).resolve().parent
 RUNS_DIR = ROOT / "laeufe"
+LOCAL_SHOP_URL = "http://127.0.0.1:5001"
+RENDER_MCP_URL = "https://projekt-nano-powerbank-mcp.onrender.com/mcp"
+RENDER_SHOP_URL = "https://shop-projekt-ki.onrender.com"
 MODES = ("code", "model+code", "model")
 MAX_ROUNDS = 8
 SEARCH_LIMIT = 50  # Obergrenze von search_products
@@ -631,7 +634,7 @@ def result_lines(run: dict, shop_url: str) -> list[str]:
         lines += [f"  {offer['product']} von {offer['seller']}  [{offer['offer_id']}]",
                   f"  Gesamtpreis {offer['total']} (Artikel {offer['price']} + Versand {offer['shipping']})",
                   f"  Lieferung in {offer['delivery']}, Händlerbewertung {rating} von 5",
-                  f"  Im Shop prüfen: {shop_url}/produkte/{offer['product_id']}#angebot-{offer['offer_id']}"]
+                  f"  Im Shop prüfen: {shop_url.rstrip('/')}/produkte/{offer['product_id']}#angebot-{offer['offer_id']}"]
         if offer.get("met"):
             lines.append(f"  Erfüllt: {'; '.join(offer['met'])}")
     elif status == RECOMMENDATION:
@@ -714,10 +717,13 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--max-rounds", type=int, default=MAX_ROUNDS, help="Obergrenze der Agentenschleife")
     parser.add_argument("--replay", type=Path, help="gespeicherten Lauf anzeigen (kein Live-Lauf)")
     parser.add_argument("--json", action="store_true", help="Laufprotokoll statt Text ausgeben")
-    parser.add_argument("--shop-url", default=os.environ.get("SHOP_URL", "http://127.0.0.1:5001"))
+    parser.add_argument("--shop-url", default=os.environ.get("SHOP_URL"),
+                        help="Adresse für Produktlinks. Standard: veröffentlichter Shop bei Render-MCP, sonst lokaler Shop.")
     args = parser.parse_args(argv)
     if args.repeat < 1 or args.max_rounds < 1:
         parser.error("--repeat und --max-rounds müssen mindestens 1 sein.")
+    if not args.shop_url:
+        args.shop_url = RENDER_SHOP_URL if (args.mcp_url or "").rstrip("/") == RENDER_MCP_URL else LOCAL_SHOP_URL
     return args
 
 

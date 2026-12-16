@@ -106,7 +106,7 @@ Die fünf Aufträge in [demo/auftraege.json](../demo/auftraege.json) wurden zum 
 | `LLM_TEMPERATURE`, `LLM_SEED` | `0`, `7` | leer = nicht senden |
 | `LLM_REASONING_EFFORT` | `none` | schaltet den Denkmodus aus, leer = nicht senden |
 | `LLM_TIMEOUT` | `180` | Sekunden je Anfrage |
-| `SHOP_URL` | `http://127.0.0.1:5001` | Adresse für die Shop-Links |
+| `SHOP_URL` | veröffentlichter Shop bei Render-MCP, sonst `http://127.0.0.1:5001` | Optionale Adresse für die Produktlinks. `--shop-url` hat Vorrang. |
 
 Der Agent startet den MCP-Server selbst über stdio und gibt ihm nur `CATALOG_*` und `MONGODB_*` weiter, nicht den Modellschlüssel. Mit `--mcp-url http://127.0.0.1:8000/mcp` nutzt er einen laufenden HTTP-Server. `--variant` muss dann zum Server passen.
 
@@ -123,9 +123,9 @@ Die fünf Demo-Aufträge brauchten zusammen 47.679 Token Eingabe und 1.498 Token
 
 ## Ergebnisse
 
-Gemessen am 12. und 13.12.2026 mit den fünf Aufträgen aus [demo/auftraege.json](../demo/auftraege.json). Das Sprachmodell, der MCP-Server (stdio) und der Katalog (`data/catalog.json`) waren echt. Das Soll wurde vorher unabhängig vom Agenten berechnet und nicht angepasst.
+Gemessen am 12. und 13.12.2026 mit den fünf Demo-Aufträgen. Der Agent nutzte echte Aufrufe des Sprachmodells und einen lokalen MCP-Server über stdio mit synthetischen Demodaten. Das Soll wurde vorher unabhängig vom Agenten berechnet und nicht angepasst. [Demo-Aufträge](../demo/auftraege.json)
 
-**Katalogstand:** Damals hatte `data/catalog.json` 13 Produkte und 38 Angebote. Seit dem 14.12.2026 sind es wieder 12 Produkte und 36 Angebote. Für alle fünf Aufträge ergibt der heutige Stand dasselbe Soll (am 15.12.2026 nachgerechnet). Die Zahlen unten gelten trotzdem für den alten Stand. Die OpenAI-Protokolle liegen nur lokal in `laeufe/` und belegen genau die getestete Konfiguration: Katalog vom 13.12., Variante B, Modus `code`.
+Der lokale Demokatalog hatte zum Messzeitpunkt 13 Produkte und 38 Angebote. Seit dem 14.12.2026 sind es wieder 12 Produkte und 36 Angebote. Für alle fünf Aufträge ergibt der heutige Stand dasselbe Soll (am 15.12.2026 nachgerechnet). Die Zahlen unten gelten für den Stand vom 13.12. Die OpenAI-Protokolle zu diesem Stand liegen lokal in `laeufe/` und dokumentieren Variante B im Modus `code`. [Aktueller Demokatalog](../tests/fixtures/demo_catalog.json)
 
 **Umgebung:** Apple M4, 24 GB, macOS 27. Python 3.12.16, mcp 2.3.0, openai 3.68.0, Ollama 0.40.21, Kontext 16.384 Token, Temperatur 0, Seed 7, Denkmodus aus.
 
@@ -201,12 +201,12 @@ Ein Zwischenspeicher im MCP-Server oder ein schnellerer Katalogzugriff brächte 
 | Dialog mit zwei Aufträgen nacheinander | beide bearbeitet, sauber beendet |
 | Vier empfohlene Angebote gegen die Shop-Seite | Preis, Versand, Gesamtpreis, Lieferzeit und Bewertung gleich |
 | MCP-Server (Variante B) mit MongoDB Atlas: `search_products("Powerbank")` | Zugriff funktioniert, kein Fehler, 10 Treffer wie mit der lokalen Datei |
-| Ganzer Katalog in Atlas gegen `data/catalog.json` (13.12.2026) | Atlas 12 Produkte und 36 Angebote, lokal damals 13 und 38. Alle Produkte wichen ab, siehe unten |
+| Atlas gegen den lokalen Demokatalog (13.12.2026) | Atlas 12 Produkte und 36 Angebote, lokal damals 13 und 38. Alle Produkte wichen ab, siehe unten |
 | MCP-Server nicht erreichbar, Modellserver aus, Modell fehlt, Zeitlimit, ungültige Einstellung | verständliche Meldung, Exit-Code 2 |
 
-**Atlas enthielt bei der Prüfung einen älteren Katalog.** Umfang und Abweichungen passen zur ersten Fassung von `data/catalog.json` (Commit c78a77b). Dort fehlt bei allen 36 Angeboten die Verfügbarkeitsangabe. Mit dem damaligen Code hätte der Agent bei allen fünf Demo-Aufträgen kein passendes Angebot gefunden. Das wurde mit der alten Datei nachgerechnet. Die Produktsuche allein zeigte die Abweichung nicht, denn ihre 10 Treffer waren in beiden Fassungen gleich.
+**Atlas enthielt bei der Prüfung einen älteren Katalog.** Umfang und Abweichungen passen zur ersten Fassung des Demokatalogs (Commit c78a77b). Dort fehlt bei allen 36 Angeboten die Verfügbarkeitsangabe. Mit dem damaligen Code hätte der Agent bei allen fünf Demo-Aufträgen kein passendes Angebot gefunden. Das wurde mit der alten Datei nachgerechnet. Die Produktsuche allein zeigte die Abweichung nicht, denn ihre 10 Treffer waren in beiden Fassungen gleich.
 
-**Seit dem 14.12.2026 passt der Stand rechnerisch.** Seitdem gilt ein Angebot ohne Verfügbarkeitsangabe als lieferbar, wenn seine Lieferzeit bekannt ist. Mit dieser Regel ergibt die alte Fassung c78a77b über `catalog.py` genau denselben Katalog wie die heutige `data/catalog.json` (am 15.12.2026 nachgerechnet, ohne Atlas-Zugriff). Belegt ist das erst, wenn der Lesevergleich gegen Atlas noch einmal ohne Abweichung durchläuft.
+**Seit dem 14.12.2026 passt der Stand rechnerisch.** Seitdem gilt ein Angebot ohne Verfügbarkeitsangabe als lieferbar, wenn seine Lieferzeit bekannt ist. Mit dieser Regel ergibt die alte Fassung c78a77b über `catalog.py` genau denselben Katalog wie die aktuelle Demodatei. Die Nachrechnung vom 15.12.2026 verwendete die beiden lokalen Fassungen. Der direkte Lesevergleich gegen Atlas steht noch aus. [Aktueller Demokatalog](../tests/fixtures/demo_catalog.json)
 
 Nicht geprüft: der Agent mit MongoDB Atlas, `gpt-4o-mini` mit Variante A und in den Modellmodi, Windows und Linux.
 
@@ -222,7 +222,7 @@ Nicht geprüft: der Agent mit MongoDB Atlas, `gpt-4o-mini` mit Variante A und in
 
 | Thema | Mit wem |
 |---|---|
-| Lesevergleich Atlas gegen `data/catalog.json` wiederholen. Rechnerisch gleich seit dem 14.12., siehe [Weitere Prüfungen](#weitere-prüfungen) | Person 1, 2, 3 |
+| Lesevergleich Atlas gegen den [Demokatalog](../tests/fixtures/demo_catalog.json) wiederholen. Rechnerisch gleich seit dem 14.12., siehe [Weitere Prüfungen](#weitere-prüfungen) | Person 1, 2, 3 |
 | Regel „fehlende Verfügbarkeit gilt als lieferbar“ bestätigen. Die Website zeigt dann „Lieferbar“, obwohl der Datensatz nichts dazu sagt | Person 1, 2 |
 | `search_products` meldet nicht, wenn die Trefferliste gekürzt ist. Ein Feld mit der Gesamtzahl der Treffer würde helfen, ändert aber die Schnittstelle und muss vor der Messreihe entschieden sein | Person 3, 5 |
 | Bewertungsregeln für die Sollrechnung abstimmen, mindestens 20 Aufträge mit Soll für den Testsatz | Person 5 |

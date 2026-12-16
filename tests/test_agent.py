@@ -1,7 +1,7 @@
 """Tests für den Einkaufsagenten.
 
 Das Sprachmodell ist hier simuliert (FakeLlm), der MCP-Server ist echt und läuft in beiden
-Varianten auf data/catalog.json. Sonderfälle, die es im echten Katalog nicht gibt (ausverkauft,
+Varianten mit tests/fixtures/demo_catalog.json. Sonderfälle, die es dort nicht gibt (ausverkauft,
 ohne Angebote), laufen auf dem synthetischen Testkatalog aus test_mcp_server.py. Geprüft werden
 Regeln, Ablauf und Fehlerwege, nicht die Qualität eines Modells. Läufe mit echtem Modell stehen
 in docs/agent.md.
@@ -493,6 +493,23 @@ class SeparationTest(unittest.TestCase):
             agent.server_target("A", None)
         self.assertEqual(captured.get("CATALOG_SOURCE"), "json")
         self.assertNotIn("LLM_API_KEY", captured)
+
+
+class ShopLinksTest(AgentTestCase):
+    async def test_shop_links_follow_the_mcp_configuration(self):
+        remote_args = ["--mcp-url", "https://projekt-nano-powerbank-mcp.onrender.com/mcp"]
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(agent.parse_args([]).shop_url, "http://127.0.0.1:5001")
+            remote_shop = agent.parse_args(remote_args).shop_url
+        with patch.dict(os.environ, {"SHOP_URL": "https://mein-shop.example"}):
+            self.assertEqual(agent.parse_args(remote_args).shop_url, "https://mein-shop.example")
+            self.assertEqual(agent.parse_args([*remote_args, "--shop-url", "https://demo.example"]).shop_url,
+                             "https://demo.example")
+
+        run = await self.run_agent(FakeLlm(FlowTest.policy))
+        lines = agent.result_lines(run, remote_shop)
+        expected_link = "https://shop-projekt-ki.onrender.com/produkte/PB-006#angebot-PB-006-A1"
+        self.assertIn(f"  Im Shop prüfen: {expected_link}", lines)
 
 
 class ReplayTest(AgentTestCase):

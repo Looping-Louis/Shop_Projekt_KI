@@ -2,20 +2,22 @@
 
 Der Shop für das DHBW-Projekt zeigt den gemeinsamen Produktkatalog und vergleicht Händlerangebote anhand ihrer Gesamtpreise inklusive Versand. Ein [MCP-Server](#mcp-server) bietet dieselben Daten einem KI-Agenten über lesende Tools an, in zwei Varianten für die Untersuchung. Der [KI-Einkaufsagent](#ki-einkaufsagent) nimmt einen frei formulierten Auftrag entgegen, fragt den Shop über MCP ab und begründet seine Empfehlung.
 
-## Lokal starten
+**MongoDB Atlas ist die Datenquelle für den veröffentlichten Shop und den MCP-Server auf Render.** Der Agent ruft die Angebote über den konfigurierten MCP-Server ab.
+
+## Lokal mit Demodaten starten
 
 Im Projektverzeichnis mit Python ab Version 3.10 ausführen.
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-export CATALOG_SOURCE=json        # lokale Datei statt MongoDB (siehe unten)
+export CATALOG_SOURCE=json        # synthetische Demodaten
 .venv/bin/python -m flask --app app run --port 5001
 ```
 
 Unter Windows heißt der Interpreter `.venv\Scripts\python`, und die Variable wird in PowerShell mit `$env:CATALOG_SOURCE = "json"` gesetzt.
 
-Der Katalog ist unter [http://127.0.0.1:5001/](http://127.0.0.1:5001/) erreichbar. Port 5001 statt Flasks Standard 5000, weil macOS 5000 oft für AirPlay belegt. Die Shop-Links des Agenten zeigen ebenfalls auf 5001 (`SHOP_URL`).
+Der lokale Shop und die Produktlinks des lokal gestarteten Agenten verwenden Port 5001. Unter macOS ist Port 5000 häufig für AirPlay belegt. [Lokaler Shop](http://127.0.0.1:5001/)
 
 ## Datenquelle
 
@@ -24,13 +26,13 @@ Website und MCP-Server lesen beide über `load_catalog()` aus [catalog.py](catal
 | `CATALOG_SOURCE` | Quelle | Weitere Variablen |
 |---|---|---|
 | `mongodb` (Standard, so läuft Render) | MongoDB Atlas | `MONGODB_URI`, optional `MONGODB_DATABASE`, `MONGODB_COLLECTION` |
-| `json` | [data/catalog.json](data/catalog.json) | optional `CATALOG_PATH` |
+| `json` (Tests und lokale Demo) | [Synthetischer Demokatalog](tests/fixtures/demo_catalog.json) | optional `CATALOG_PATH` |
 
 Website und MCP-Server müssen mit derselben Einstellung laufen, sonst sehen sie unterschiedliche Daten. Eine Vorlage steht in [.env.example](.env.example). Zugangsdaten gehören nie ins Repo: `.env` steht in `.gitignore`, und die Anwendungen lesen `.env` nicht selbst ein.
 
-## Katalog befüllen
+## Katalogformat
 
-Die Datei [data/catalog.json](data/catalog.json) enthält die Liste `products`. Pro Produkt einen Eintrag in dieser Liste ergänzen. Die Händlerangebote gehören jeweils in die Liste `offers` des zugehörigen Produkts. Nach dem Speichern genügt es, die Seite neu zu laden.
+Für Änderungen am Live-Katalog bearbeitet ihr das Katalogdokument in MongoDB Atlas. Es enthält die Liste `products` mit einem Eintrag pro Produkt. Die Händlerangebote stehen in der Liste `offers` des jeweiligen Produkts. Shop und MCP-Server lesen aus Atlas bei der nächsten Abfrage den aktuellen Stand.
 
 - Produkt- und Angebots-IDs sind jeweils im gesamten Katalog eindeutig und stabil. Sie beginnen mit einem Buchstaben oder einer Ziffer und dürfen ASCII-Buchstaben, Ziffern, Bindestriche und Unterstriche enthalten. Die Beispiel-ID `produkt-01` ergibt die URL `/produkte/produkt-01`.
 - Gemeinsame Eigenschaften stehen in `attributes` am Produkt, angebotsspezifische Eigenschaften in `attributes` am Angebot. Werte können Texte, Zahlen, Wahrheitswerte oder `null` sein. In der Übersicht erscheinen die ersten drei Produktmerkmale in Dateireihenfolge.
@@ -172,6 +174,8 @@ Den Agenten gegen den deployten Server laufen lassen (`--variant` muss zur Varia
 .venv/bin/python agent.py --mcp-url https://projekt-nano-powerbank-mcp.onrender.com/mcp --variant B "Nuvora Slim 10, höchstens 27 Euro"
 ```
 
+Mit dieser MCP-Adresse verlinkt der Agent auf den veröffentlichten Shop. Mit `--shop-url` oder `SHOP_URL` könnt ihr eine eigene Shop-Adresse setzen. [Shop auf Render](https://shop-projekt-ki.onrender.com)
+
 ## KI-Einkaufsagent
 
 [agent.py](agent.py) versteht einen Auftrag in natürlicher Sprache, ruft Produkte und Angebote über den MCP-Server ab und empfiehlt ein Angebot oder sagt klar, dass keines passt. Das Sprachmodell läuft lokal über [Ollama](https://ollama.com/), andere OpenAI-kompatible Anbieter lassen sich per Umgebungsvariable einstellen.
@@ -202,7 +206,7 @@ Den MCP-Server startet der Agent selbst. Mit `--variant A|B` wählt man die Schn
 Die Tests setzen ihre Datenquelle selbst und laufen deshalb unabhängig davon, ob in der Shell `CATALOG_SOURCE` gesetzt ist. Sie brauchen weder Netz noch Sprachmodell.
 
 - Shop-Tests ([tests/test_shop.py](tests/test_shop.py)): MongoDB ist durch eine Fake-Collection ersetzt.
-- MCP-Tests ([tests/test_mcp_server.py](tests/test_mcp_server.py)): beide Varianten über den In-Memory-Client des SDK, mit der echten `data/catalog.json`. Sonderfälle wie „ausverkauft“ und „ohne Angebote“ laufen auf einem kleinen synthetischen Testkatalog.
+- Die MCP-Tests prüfen beide Varianten über den In-Memory-Client des SDK mit dem lokalen Demokatalog. Für Sonderfälle wie „ausverkauft“ und „ohne Angebote“ verwenden sie zusätzliche Testdaten. [MCP-Tests](tests/test_mcp_server.py)
 - Agenten-Tests ([tests/test_agent.py](tests/test_agent.py)): derselbe echte Server, aber ein simuliertes Sprachmodell.
 - [tests/test_auswertung.py](tests/test_auswertung.py): das Auswertungsskript mit künstlichen Protokollen.
 

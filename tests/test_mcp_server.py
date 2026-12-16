@@ -2,7 +2,7 @@
 
 Die Tests sprechen den Server über den In-Memory-Client des MCP-SDK an, also genauso
 wie ein Agent: Tool-Liste, Parameterschema, JSON-Ausgabe und Fehlermeldungen.
-Datenbasis ist die echte data/catalog.json (CATALOG_SOURCE=json). Fälle, die es dort
+Datenbasis ist tests/fixtures/demo_catalog.json (CATALOG_SOURCE=json). Fälle, die es dort
 nicht gibt (ausverkauft, keine Angebote), prüfen die Tests mit einem kleinen
 synthetischen Katalog in einer temporären Datei.
 """
@@ -18,7 +18,7 @@ from unittest.mock import patch
 
 from mcp import Client
 
-from catalog import DEFAULT_CATALOG_PATH, load_catalog
+from catalog import DEMO_CATALOG_PATH, load_catalog
 from mcp_server import build_server
 
 TOOL_NAMES = {"search_products", "get_product_details", "get_offers"}
@@ -151,10 +151,10 @@ class SharedBehaviour:
         self.assertIn("nicht verfügbar", text)
 
     async def test_tools_do_not_modify_data(self):
-        before = hashlib.sha256(DEFAULT_CATALOG_PATH.read_bytes()).hexdigest()
+        before = hashlib.sha256(DEMO_CATALOG_PATH.read_bytes()).hexdigest()
         await self.call_ok("search_products", query="")
         await self.call_ok("get_offers", product_id="PB-005")
-        self.assertEqual(hashlib.sha256(DEFAULT_CATALOG_PATH.read_bytes()).hexdigest(), before)
+        self.assertEqual(hashlib.sha256(DEMO_CATALOG_PATH.read_bytes()).hexdigest(), before)
 
 
 class VariantATest(SharedBehaviour, McpTestCase):

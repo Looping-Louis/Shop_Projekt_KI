@@ -1,6 +1,8 @@
 # Fallstricke im Katalog
 
-Die Datenbasis ist [data/catalog.json](../data/catalog.json): 12 synthetische Powerbanks mit je 2–4 Angeboten, alle Marken- und Händlernamen erfunden. Es wurden **keine zusätzlichen Fallstricke eingebaut** (Entscheidung vom 12.12.2026, siehe [lernweg.md](lernweg.md)). Gegenüber dem ursprünglichen Teamstand kam nur das Feld `availability` hinzu, und alle Angebote sind `in_stock`.
+Der lokale Test- und Demokatalog enthält 12 synthetische Powerbanks mit je 2–4 Angeboten, alle Marken- und Händlernamen sind erfunden. [Demokatalog](../tests/fixtures/demo_catalog.json)
+
+Es wurden **keine zusätzlichen Fallstricke eingebaut**. Gegenüber dem ursprünglichen Teamstand kam nur das Feld `availability` hinzu, und alle Angebote sind `in_stock`. [Entscheidung vom 12.12.2026](lernweg.md)
 
 Die folgenden Stolperstellen stecken schon in den ursprünglichen Daten. Die Testsatz-Rolle kann sie nutzen.
 

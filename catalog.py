@@ -1,7 +1,8 @@
 """Gemeinsamer Katalogzugriff für Website und MCP-Server.
 
-Gelesen wird ein Dokument im Format von data/catalog.json: eine Liste "products", jedes
-Produkt mit seinen Angeboten in "offers". So liegt der Katalog auch in MongoDB Atlas.
+Der Live-Katalog liegt in MongoDB Atlas. Das Dokument enthält die Liste "products".
+Jedes Produkt enthält seine Angebote in "offers". Lokale Tests und Demos können
+mit CATALOG_SOURCE=json denselben Aufbau aus einer Datei laden.
 """
 
 import json
@@ -12,7 +13,7 @@ from functools import lru_cache
 from pathlib import Path
 
 
-DEFAULT_CATALOG_PATH = Path(__file__).resolve().parent / "data" / "catalog.json"
+DEMO_CATALOG_PATH = Path(__file__).resolve().parent / "tests" / "fixtures" / "demo_catalog.json"
 AVAILABILITY_VALUES = {"in_stock": True, "out_of_stock": False}
 FeatureValue = str | int | float | bool | None
 
@@ -154,7 +155,7 @@ def catalog_source() -> str:
 
 def _read_document() -> dict | None:
     if catalog_source() == "json":
-        path = Path(os.environ.get("CATALOG_PATH", DEFAULT_CATALOG_PATH))
+        path = Path(os.environ.get("CATALOG_PATH", DEMO_CATALOG_PATH))
         with path.open(encoding="utf-8") as file:
             return json.load(file)
     return _get_collection().find_one(
