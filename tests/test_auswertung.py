@@ -17,7 +17,7 @@ spec.loader.exec_module(auswertung)
 def run(order_id, status, offer_id=None, mode="code", seconds=10.0, callers=("model", "code"), **extra):
     return {
         "order_id": order_id, "seconds": seconds,
-        "settings": {"llm": {"model": "testmodell"}, "variant": "B", "mode": mode},
+        "settings": {"llm": {"model": "testmodell", "temperature": 0.0}, "variant": "B", "mode": mode},
         "result": {"status": status, "offer": {"offer_id": offer_id} if offer_id else None},
         "tool_calls": [{"caller": caller} for caller in callers],
         "answer": None if status == "technischer_fehler" else {"source": "model"},
@@ -47,8 +47,9 @@ class AuswertungTest(unittest.TestCase):
             run("unerfuellbar", "technischer_fehler", expected_offer_id=None, callers=()),
         ])
         self.assertIn("4 Läufe", output)
-        self.assertIn("| testmodell | B | code | 4 | 2 von 4 | 1 | 12,5 s | 0,8 | 0,5 | 0 von 3 |", output)
-        self.assertIn("| testmodell | B | code | preis | 2 | 1 von 2 |", output)
+        old = "| testmodell | 0 | nicht protokolliert | B | code |"
+        self.assertIn(f"{old} 4 | 2 von 4 | 1 | 12,5 s | 0,8 | 0,5 | 0 von 3 |", output)
+        self.assertIn(f"{old} preis | 2 | 1 von 2 | PB-006-A1 ×1, PB-006-A2 ×1 |", output)
 
     def test_target_for_older_runs_comes_from_order_file(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -57,6 +58,26 @@ class AuswertungTest(unittest.TestCase):
             older = [run("preis", "empfehlung", "PB-006-A1"), run("frei", "empfehlung", "PB-001-A1")]
             self.assertIn("| 2 | kein Soll |", self.table(older))
             self.assertIn("| 2 | 1 von 1 |", self.table(older, "--orders", str(orders)))
+
+    def test_groups_by_temperature_data_source_and_order_type(self):
+        data = {"mcp": "stdio", "catalog_source": "json", "catalog_path": "/repo/tests/fixtures/demo_catalog.json"}
+        runs = [run("preis", "empfehlung", "PB-006-A1", expected_offer_id="PB-006-A1",
+                    settings={"llm": {"model": "m", "temperature": 0.0}, "variant": "B", "mode": "code", "data": data}),
+                run("preis", "empfehlung", "PB-006-A1", expected_offer_id="PB-006-A1",
+                    settings={"llm": {"model": "m", "temperature": 0.7}, "variant": "B", "mode": "code", "data": data}),
+                run("remote", "kein_passendes_angebot", expected_offer_id=None,
+                    settings={"llm": {"model": "m", "temperature": 0.0}, "variant": "B", "mode": "code",
+                              "data": {"mcp": "https://mcp.example/mcp", "catalog_source": None, "catalog_path": None}})]
+        with tempfile.TemporaryDirectory() as directory:
+            orders = Path(directory) / "auftraege.json"
+            orders.write_text(json.dumps([{"id": "preis", "art": "Zielkonflikt", "order": "…"},
+                                          {"id": "remote", "art": "unerfüllbar", "order": "…"}]))
+            output = self.table(runs, "--orders", str(orders))
+        self.assertIn("| m | 0 | json (demo_catalog.json) | B | code | 1 | 1 von 1 |", output)
+        self.assertIn("| m | 0,7 | json (demo_catalog.json) | B | code | 1 | 1 von 1 |", output)
+        self.assertIn("| m | 0 | MCP mcp.example | B | code | 1 | 1 von 1 |", output)
+        self.assertIn("## Je Auftragsart", output)
+        self.assertIn("| m | 0 | MCP mcp.example | B | code | unerfüllbar | 1 | 1 von 1 |", output)
 
 
 if __name__ == "__main__":

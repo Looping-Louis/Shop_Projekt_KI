@@ -1,0 +1,2741 @@
+{
+  "format": 1,
+  "started_at": "2026-12-16T11:42:36+01:00",
+  "order": "Ich suche eine Powerbank, die mein Handy kabellos mit mindestens 15 Watt lädt. Sie soll insgesamt so günstig wie möglich sein.",
+  "settings": {
+    "variant": "B",
+    "mode": "code",
+    "max_rounds": 8,
+    "llm": {
+      "base_url": "http://127.0.0.1:11434/v1",
+      "model": "qwen3.5:9b",
+      "temperature": 0.0,
+      "seed": 7,
+      "reasoning_effort": "none",
+      "timeout": 180.0
+    },
+    "data": {
+      "mcp": "stdio",
+      "catalog_source": "json",
+      "catalog_path": null
+    }
+  },
+  "versions": {
+    "python": "3.12.16",
+    "mcp": "2.3.0",
+    "openai": "3.68.0"
+  },
+  "policy": {
+    "product_name": null,
+    "brand": null,
+    "max_total_price_eur": null,
+    "max_delivery_days": null,
+    "min_seller_rating": null,
+    "required": [
+      {
+        "attribute": "wireless_output_w",
+        "op": "min",
+        "value": 15
+      }
+    ],
+    "preferences": [
+      [
+        "total_price",
+        "hoch"
+      ]
+    ],
+    "wishes": [],
+    "uncheckable": [],
+    "ambiguities": [],
+    "assumptions": [],
+    "delivery_day_value_cents": null,
+    "clarification": null
+  },
+  "policy_raw": {
+    "product_name": null,
+    "brand": null,
+    "max_total_price_eur": null,
+    "max_delivery_days": null,
+    "min_seller_rating": null,
+    "delivery_day_value_cents": null,
+    "required_attributes": [
+      {
+        "attribute": "wireless_output_w",
+        "op": "min",
+        "value": 15
+      }
+    ],
+    "preferences": [
+      {
+        "criterion": "total_price",
+        "weight": "hoch"
+      }
+    ],
+    "wished_attributes": [],
+    "uncheckable_requirements": [],
+    "ambiguities": []
+  },
+  "stages": [
+    {
+      "stage": "verstehen",
+      "text": "Modell liest den Auftrag",
+      "seconds": 0.3,
+      "after_calls": 0
+    },
+    {
+      "stage": "abrufen",
+      "text": "Modell wählt die MCP-Aufrufe",
+      "seconds": 9.6,
+      "after_calls": 0
+    },
+    {
+      "stage": "vervollstaendigen",
+      "text": "Programm prüft, ob alle nötigen Daten vorliegen",
+      "seconds": 64.0,
+      "after_calls": 14
+    },
+    {
+      "stage": "entscheiden",
+      "text": "Programm prüft die Vorgaben und vergleicht die Angebote",
+      "seconds": 64.0,
+      "after_calls": 26
+    },
+    {
+      "stage": "begruenden",
+      "text": "Modell formuliert die Begründung, Programm gleicht die Zahlen ab",
+      "seconds": 64.0,
+      "after_calls": 26
+    }
+  ],
+  "tool_calls": [
+    {
+      "caller": "model",
+      "tool": "search_products",
+      "arguments": {
+        "query": "",
+        "max_results": 50
+      },
+      "ok": true,
+      "seconds": 0.039,
+      "result": {
+        "query": "",
+        "result_count": 12,
+        "results": [
+          {
+            "product_id": "PB-001",
+            "name": "PicoPort Mini 5",
+            "brand": "PicoPort",
+            "description": "Kompakte Powerbank mit einem USB-C-Anschluss für unterwegs."
+          },
+          {
+            "product_id": "PB-002",
+            "name": "PicoPort Mini 10",
+            "brand": "PicoPort",
+            "description": "Flaches Modell mit zwei Ausgängen für Smartphone und Zubehör."
+          },
+          {
+            "product_id": "PB-003",
+            "name": "PicoPort Mini 10 Plus",
+            "brand": "PicoPort",
+            "description": "Variante mit zwei USB-C-Ausgängen und integriertem USB-C-Kabel."
+          },
+          {
+            "product_id": "PB-004",
+            "name": "Nuvora Magnet 5",
+            "brand": "Nuvora",
+            "description": "Magnetische Auflage zum kabellosen Laden kompatibler Smartphones."
+          },
+          {
+            "product_id": "PB-005",
+            "name": "Nuvora Magnet 10",
+            "brand": "Nuvora",
+            "description": "Magnetische Powerbank mit 15 Watt kabelloser Ladeleistung und ausklappbarem Standfuß."
+          },
+          {
+            "product_id": "PB-006",
+            "name": "Nuvora Slim 10",
+            "brand": "Nuvora",
+            "description": "Leichtes Modell mit zwei USB-C-Ausgängen und 30 Watt für ein einzelnes Gerät."
+          },
+          {
+            "product_id": "PB-007",
+            "name": "Teralume Travel 20",
+            "brand": "Teralume",
+            "description": "Reisemodell mit drei Anschlüssen und einer digitalen Ladestandsanzeige."
+          },
+          {
+            "product_id": "PB-008",
+            "name": "Teralume Travel 20 Pro",
+            "brand": "Teralume",
+            "description": "Reisemodell mit 65 Watt USB-C-Leistung und integriertem USB-C-Kabel."
+          },
+          {
+            "product_id": "PB-009",
+            "name": "Fennvolt Work 20",
+            "brand": "Fennvolt",
+            "description": "Powerbank mit 65 Watt für kompatible Notebooks und einem zusätzlichen USB-A-Ausgang."
+          },
+          {
+            "product_id": "PB-010",
+            "name": "Fennvolt Work 24",
+            "brand": "Fennvolt",
+            "description": "Notebook-Powerbank mit 100 Watt an einem USB-C-Ausgang und drei Anschlüssen."
+          },
+          {
+            "product_id": "PB-011",
+            "name": "Fennvolt Work 27 Max",
+            "brand": "Fennvolt",
+            "description": "Modell mit 140 Watt USB-C-Leistung und Anzeige des aktuellen Ladezustands."
+          },
+          {
+            "product_id": "PB-012",
+            "name": "Teralume Duo 15",
+            "brand": "Teralume",
+            "description": "Mittelgroße Powerbank mit integriertem USB-C-Kabel und zusätzlicher kabelloser Ladefläche."
+          }
+        ]
+      }
+    },
+    {
+      "caller": "model",
+      "tool": "get_product_details",
+      "arguments": {
+        "product_id": "PB-001"
+      },
+      "ok": true,
+      "seconds": 0.002,
+      "result": {
+        "product_id": "PB-001",
+        "name": "PicoPort Mini 5",
+        "brand": "PicoPort",
+        "category": "Powerbanks",
+        "description": "Kompakte Powerbank mit einem USB-C-Anschluss für unterwegs.",
+        "attributes": {
+          "capacity_mah": 5000,
+          "max_single_usb_c_output_w": 15,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 0,
+          "weight_g": 105,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false
+        }
+      }
+    },
+    {
+      "caller": "model",
+      "tool": "get_product_details",
+      "arguments": {
+        "product_id": "PB-002"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-002",
+        "name": "PicoPort Mini 10",
+        "brand": "PicoPort",
+        "category": "Powerbanks",
+        "description": "Flaches Modell mit zwei Ausgängen für Smartphone und Zubehör.",
+        "attributes": {
+          "capacity_mah": 10000,
+          "max_single_usb_c_output_w": 20,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 1,
+          "weight_g": 185,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false
+        }
+      }
+    },
+    {
+      "caller": "model",
+      "tool": "get_product_details",
+      "arguments": {
+        "product_id": "PB-003"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-003",
+        "name": "PicoPort Mini 10 Plus",
+        "brand": "PicoPort",
+        "category": "Powerbanks",
+        "description": "Variante mit zwei USB-C-Ausgängen und integriertem USB-C-Kabel.",
+        "attributes": {
+          "capacity_mah": 10000,
+          "max_single_usb_c_output_w": 30,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 0,
+          "weight_g": 198,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": true
+        }
+      }
+    },
+    {
+      "caller": "model",
+      "tool": "get_product_details",
+      "arguments": {
+        "product_id": "PB-004"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-004",
+        "name": "Nuvora Magnet 5",
+        "brand": "Nuvora",
+        "category": "Powerbanks",
+        "description": "Magnetische Auflage zum kabellosen Laden kompatibler Smartphones.",
+        "attributes": {
+          "capacity_mah": 5000,
+          "max_single_usb_c_output_w": 20,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 0,
+          "weight_g": 136,
+          "wireless_output_w": 7.5,
+          "integrated_usb_c_cable": false
+        }
+      }
+    },
+    {
+      "caller": "model",
+      "tool": "get_product_details",
+      "arguments": {
+        "product_id": "PB-005"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-005",
+        "name": "Nuvora Magnet 10",
+        "brand": "Nuvora",
+        "category": "Powerbanks",
+        "description": "Magnetische Powerbank mit 15 Watt kabelloser Ladeleistung und ausklappbarem Standfuß.",
+        "attributes": {
+          "capacity_mah": 10000,
+          "max_single_usb_c_output_w": 20,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 0,
+          "weight_g": 224,
+          "wireless_output_w": 15,
+          "integrated_usb_c_cable": false
+        }
+      }
+    },
+    {
+      "caller": "model",
+      "tool": "get_product_details",
+      "arguments": {
+        "product_id": "PB-006"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-006",
+        "name": "Nuvora Slim 10",
+        "brand": "Nuvora",
+        "category": "Powerbanks",
+        "description": "Leichtes Modell mit zwei USB-C-Ausgängen und 30 Watt für ein einzelnes Gerät.",
+        "attributes": {
+          "capacity_mah": 10000,
+          "max_single_usb_c_output_w": 30,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 0,
+          "weight_g": 165,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false
+        }
+      }
+    },
+    {
+      "caller": "model",
+      "tool": "get_product_details",
+      "arguments": {
+        "product_id": "PB-007"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-007",
+        "name": "Teralume Travel 20",
+        "brand": "Teralume",
+        "category": "Powerbanks",
+        "description": "Reisemodell mit drei Anschlüssen und einer digitalen Ladestandsanzeige.",
+        "attributes": {
+          "capacity_mah": 20000,
+          "max_single_usb_c_output_w": 30,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 1,
+          "weight_g": 310,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false
+        }
+      }
+    },
+    {
+      "caller": "model",
+      "tool": "get_product_details",
+      "arguments": {
+        "product_id": "PB-008"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-008",
+        "name": "Teralume Travel 20 Pro",
+        "brand": "Teralume",
+        "category": "Powerbanks",
+        "description": "Reisemodell mit 65 Watt USB-C-Leistung und integriertem USB-C-Kabel.",
+        "attributes": {
+          "capacity_mah": 20000,
+          "max_single_usb_c_output_w": 65,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 1,
+          "weight_g": 355,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": true
+        }
+      }
+    },
+    {
+      "caller": "model",
+      "tool": "get_product_details",
+      "arguments": {
+        "product_id": "PB-009"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-009",
+        "name": "Fennvolt Work 20",
+        "brand": "Fennvolt",
+        "category": "Powerbanks",
+        "description": "Powerbank mit 65 Watt für kompatible Notebooks und einem zusätzlichen USB-A-Ausgang.",
+        "attributes": {
+          "capacity_mah": 20000,
+          "max_single_usb_c_output_w": 65,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 1,
+          "weight_g": 332,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false
+        }
+      }
+    },
+    {
+      "caller": "model",
+      "tool": "get_product_details",
+      "arguments": {
+        "product_id": "PB-010"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-010",
+        "name": "Fennvolt Work 24",
+        "brand": "Fennvolt",
+        "category": "Powerbanks",
+        "description": "Notebook-Powerbank mit 100 Watt an einem USB-C-Ausgang und drei Anschlüssen.",
+        "attributes": {
+          "capacity_mah": 24000,
+          "max_single_usb_c_output_w": 100,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 1,
+          "weight_g": 465,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false
+        }
+      }
+    },
+    {
+      "caller": "model",
+      "tool": "get_product_details",
+      "arguments": {
+        "product_id": "PB-011"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-011",
+        "name": "Fennvolt Work 27 Max",
+        "brand": "Fennvolt",
+        "category": "Powerbanks",
+        "description": "Modell mit 140 Watt USB-C-Leistung und Anzeige des aktuellen Ladezustands.",
+        "attributes": {
+          "capacity_mah": 27000,
+          "max_single_usb_c_output_w": 140,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 1,
+          "weight_g": 570,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false
+        }
+      }
+    },
+    {
+      "caller": "model",
+      "tool": "get_product_details",
+      "arguments": {
+        "product_id": "PB-012"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-012",
+        "name": "Teralume Duo 15",
+        "brand": "Teralume",
+        "category": "Powerbanks",
+        "description": "Mittelgroße Powerbank mit integriertem USB-C-Kabel und zusätzlicher kabelloser Ladefläche.",
+        "attributes": {
+          "capacity_mah": 15000,
+          "max_single_usb_c_output_w": 30,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 1,
+          "weight_g": 282,
+          "wireless_output_w": 10,
+          "integrated_usb_c_cable": true
+        }
+      }
+    },
+    {
+      "caller": "model",
+      "tool": "get_offers",
+      "arguments": {
+        "product_id": "PB-005"
+      },
+      "ok": true,
+      "seconds": 0.003,
+      "result": {
+        "product_id": "PB-005",
+        "currency": "EUR",
+        "sorted_by": "total_price_eur ascending",
+        "filters": {
+          "max_total_price_eur": null,
+          "max_delivery_days": null,
+          "in_stock_only": false,
+          "min_seller_rating": null
+        },
+        "offers_total": 3,
+        "offers_returned": 3,
+        "offers": [
+          {
+            "offer_id": "PB-005-A2",
+            "seller": "Elektro am Markt",
+            "price_eur": 31.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 31.9,
+            "delivery_days_min": 2,
+            "delivery_days_max": 2,
+            "seller_rating": 4.6,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Weiß",
+              "extra_usb_c_cable_included": true
+            }
+          },
+          {
+            "offer_id": "PB-005-A1",
+            "seller": "Radio & TV am Ring",
+            "price_eur": 26.9,
+            "shipping_eur": 7.9,
+            "total_price_eur": 34.8,
+            "delivery_days_min": 3,
+            "delivery_days_max": 3,
+            "seller_rating": 3.9,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": false
+            }
+          },
+          {
+            "offer_id": "PB-005-A3",
+            "seller": "Handyservice Bahnhofstraße",
+            "price_eur": 33.9,
+            "shipping_eur": 1.9,
+            "total_price_eur": 35.8,
+            "delivery_days_min": 1,
+            "delivery_days_max": 1,
+            "seller_rating": 4.4,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "caller": "code",
+      "tool": "search_products",
+      "arguments": {
+        "query": "",
+        "max_results": 50
+      },
+      "ok": true,
+      "seconds": 0.002,
+      "result": {
+        "query": "",
+        "result_count": 12,
+        "results": [
+          {
+            "product_id": "PB-001",
+            "name": "PicoPort Mini 5",
+            "brand": "PicoPort",
+            "description": "Kompakte Powerbank mit einem USB-C-Anschluss für unterwegs."
+          },
+          {
+            "product_id": "PB-002",
+            "name": "PicoPort Mini 10",
+            "brand": "PicoPort",
+            "description": "Flaches Modell mit zwei Ausgängen für Smartphone und Zubehör."
+          },
+          {
+            "product_id": "PB-003",
+            "name": "PicoPort Mini 10 Plus",
+            "brand": "PicoPort",
+            "description": "Variante mit zwei USB-C-Ausgängen und integriertem USB-C-Kabel."
+          },
+          {
+            "product_id": "PB-004",
+            "name": "Nuvora Magnet 5",
+            "brand": "Nuvora",
+            "description": "Magnetische Auflage zum kabellosen Laden kompatibler Smartphones."
+          },
+          {
+            "product_id": "PB-005",
+            "name": "Nuvora Magnet 10",
+            "brand": "Nuvora",
+            "description": "Magnetische Powerbank mit 15 Watt kabelloser Ladeleistung und ausklappbarem Standfuß."
+          },
+          {
+            "product_id": "PB-006",
+            "name": "Nuvora Slim 10",
+            "brand": "Nuvora",
+            "description": "Leichtes Modell mit zwei USB-C-Ausgängen und 30 Watt für ein einzelnes Gerät."
+          },
+          {
+            "product_id": "PB-007",
+            "name": "Teralume Travel 20",
+            "brand": "Teralume",
+            "description": "Reisemodell mit drei Anschlüssen und einer digitalen Ladestandsanzeige."
+          },
+          {
+            "product_id": "PB-008",
+            "name": "Teralume Travel 20 Pro",
+            "brand": "Teralume",
+            "description": "Reisemodell mit 65 Watt USB-C-Leistung und integriertem USB-C-Kabel."
+          },
+          {
+            "product_id": "PB-009",
+            "name": "Fennvolt Work 20",
+            "brand": "Fennvolt",
+            "description": "Powerbank mit 65 Watt für kompatible Notebooks und einem zusätzlichen USB-A-Ausgang."
+          },
+          {
+            "product_id": "PB-010",
+            "name": "Fennvolt Work 24",
+            "brand": "Fennvolt",
+            "description": "Notebook-Powerbank mit 100 Watt an einem USB-C-Ausgang und drei Anschlüssen."
+          },
+          {
+            "product_id": "PB-011",
+            "name": "Fennvolt Work 27 Max",
+            "brand": "Fennvolt",
+            "description": "Modell mit 140 Watt USB-C-Leistung und Anzeige des aktuellen Ladezustands."
+          },
+          {
+            "product_id": "PB-012",
+            "name": "Teralume Duo 15",
+            "brand": "Teralume",
+            "description": "Mittelgroße Powerbank mit integriertem USB-C-Kabel und zusätzlicher kabelloser Ladefläche."
+          }
+        ]
+      }
+    },
+    {
+      "caller": "code",
+      "tool": "get_offers",
+      "arguments": {
+        "product_id": "PB-001"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-001",
+        "currency": "EUR",
+        "sorted_by": "total_price_eur ascending",
+        "filters": {
+          "max_total_price_eur": null,
+          "max_delivery_days": null,
+          "in_stock_only": false,
+          "min_seller_rating": null
+        },
+        "offers_total": 3,
+        "offers_returned": 3,
+        "offers": [
+          {
+            "offer_id": "PB-001-A3",
+            "seller": "Technikmarkt West",
+            "price_eur": 11.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 11.9,
+            "delivery_days_min": 5,
+            "delivery_days_max": 5,
+            "seller_rating": 2.3,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Grau",
+              "extra_usb_c_cable_included": false
+            }
+          },
+          {
+            "offer_id": "PB-001-A2",
+            "seller": "Leos Elektroladen",
+            "price_eur": 13.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 13.9,
+            "delivery_days_min": 1,
+            "delivery_days_max": 1,
+            "seller_rating": 4.8,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Blau",
+              "extra_usb_c_cable_included": true
+            }
+          },
+          {
+            "offer_id": "PB-001-A1",
+            "seller": "Radio & TV am Ring",
+            "price_eur": 10.9,
+            "shipping_eur": 4.9,
+            "total_price_eur": 15.8,
+            "delivery_days_min": 4,
+            "delivery_days_max": 4,
+            "seller_rating": 3.9,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "caller": "code",
+      "tool": "get_offers",
+      "arguments": {
+        "product_id": "PB-002"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-002",
+        "currency": "EUR",
+        "sorted_by": "total_price_eur ascending",
+        "filters": {
+          "max_total_price_eur": null,
+          "max_delivery_days": null,
+          "in_stock_only": false,
+          "min_seller_rating": null
+        },
+        "offers_total": 3,
+        "offers_returned": 3,
+        "offers": [
+          {
+            "offer_id": "PB-002-A2",
+            "seller": "Elektro am Markt",
+            "price_eur": 19.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 19.9,
+            "delivery_days_min": 4,
+            "delivery_days_max": 4,
+            "seller_rating": 4.6,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": true
+            }
+          },
+          {
+            "offer_id": "PB-002-A1",
+            "seller": "Elektronikversand Süd",
+            "price_eur": 15.9,
+            "shipping_eur": 5.9,
+            "total_price_eur": 21.8,
+            "delivery_days_min": 3,
+            "delivery_days_max": 3,
+            "seller_rating": 4.2,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": false
+            }
+          },
+          {
+            "offer_id": "PB-002-A3",
+            "seller": "Handyservice Bahnhofstraße",
+            "price_eur": 20.9,
+            "shipping_eur": 1.9,
+            "total_price_eur": 22.8,
+            "delivery_days_min": 1,
+            "delivery_days_max": 1,
+            "seller_rating": 4.4,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Weiß",
+              "extra_usb_c_cable_included": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "caller": "code",
+      "tool": "get_offers",
+      "arguments": {
+        "product_id": "PB-003"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-003",
+        "currency": "EUR",
+        "sorted_by": "total_price_eur ascending",
+        "filters": {
+          "max_total_price_eur": null,
+          "max_delivery_days": null,
+          "in_stock_only": false,
+          "min_seller_rating": null
+        },
+        "offers_total": 4,
+        "offers_returned": 4,
+        "offers": [
+          {
+            "offer_id": "PB-003-A4",
+            "seller": "Technikmarkt West",
+            "price_eur": 22.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 22.9,
+            "delivery_days_min": 6,
+            "delivery_days_max": 6,
+            "seller_rating": 2.3,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Grau",
+              "extra_usb_c_cable_included": false
+            }
+          },
+          {
+            "offer_id": "PB-003-A1",
+            "seller": "Elektronikversand Süd",
+            "price_eur": 23.9,
+            "shipping_eur": 2.9,
+            "total_price_eur": 26.8,
+            "delivery_days_min": 2,
+            "delivery_days_max": 2,
+            "seller_rating": 4.2,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Blau",
+              "extra_usb_c_cable_included": false
+            }
+          },
+          {
+            "offer_id": "PB-003-A2",
+            "seller": "Leos Elektroladen",
+            "price_eur": 26.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 26.9,
+            "delivery_days_min": 3,
+            "delivery_days_max": 3,
+            "seller_rating": 4.8,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": false
+            }
+          },
+          {
+            "offer_id": "PB-003-A3",
+            "seller": "Radio & TV am Ring",
+            "price_eur": 28.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 28.9,
+            "delivery_days_min": 1,
+            "delivery_days_max": 1,
+            "seller_rating": 3.9,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "caller": "code",
+      "tool": "get_offers",
+      "arguments": {
+        "product_id": "PB-004"
+      },
+      "ok": true,
+      "seconds": 0.002,
+      "result": {
+        "product_id": "PB-004",
+        "currency": "EUR",
+        "sorted_by": "total_price_eur ascending",
+        "filters": {
+          "max_total_price_eur": null,
+          "max_delivery_days": null,
+          "in_stock_only": false,
+          "min_seller_rating": null
+        },
+        "offers_total": 3,
+        "offers_returned": 3,
+        "offers": [
+          {
+            "offer_id": "PB-004-A2",
+            "seller": "Elektronikversand Süd",
+            "price_eur": 18.9,
+            "shipping_eur": 1.9,
+            "total_price_eur": 20.8,
+            "delivery_days_min": 2,
+            "delivery_days_max": 2,
+            "seller_rating": 4.2,
+            "availability": "out_of_stock",
+            "attributes": {
+              "color": "Blau",
+              "extra_usb_c_cable_included": true
+            }
+          },
+          {
+            "offer_id": "PB-004-A1",
+            "seller": "Elektro am Markt",
+            "price_eur": 16.9,
+            "shipping_eur": 4.9,
+            "total_price_eur": 21.8,
+            "delivery_days_min": 3,
+            "delivery_days_max": 3,
+            "seller_rating": 4.6,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Weiß",
+              "extra_usb_c_cable_included": false
+            }
+          },
+          {
+            "offer_id": "PB-004-A3",
+            "seller": "Handyservice Bahnhofstraße",
+            "price_eur": 22.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 22.9,
+            "delivery_days_min": 2,
+            "delivery_days_max": 2,
+            "seller_rating": 4.4,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Weiß",
+              "extra_usb_c_cable_included": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "caller": "code",
+      "tool": "get_offers",
+      "arguments": {
+        "product_id": "PB-006"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-006",
+        "currency": "EUR",
+        "sorted_by": "total_price_eur ascending",
+        "filters": {
+          "max_total_price_eur": null,
+          "max_delivery_days": null,
+          "in_stock_only": false,
+          "min_seller_rating": null
+        },
+        "offers_total": 3,
+        "offers_returned": 3,
+        "offers": [
+          {
+            "offer_id": "PB-006-A1",
+            "seller": "Leos Elektroladen",
+            "price_eur": 23.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 23.9,
+            "delivery_days_min": 3,
+            "delivery_days_max": 3,
+            "seller_rating": 4.8,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Silber",
+              "extra_usb_c_cable_included": false
+            }
+          },
+          {
+            "offer_id": "PB-006-A2",
+            "seller": "Radio & TV am Ring",
+            "price_eur": 21.9,
+            "shipping_eur": 3.9,
+            "total_price_eur": 25.8,
+            "delivery_days_min": 4,
+            "delivery_days_max": 4,
+            "seller_rating": 3.9,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": false
+            }
+          },
+          {
+            "offer_id": "PB-006-A3",
+            "seller": "Handyservice Bahnhofstraße",
+            "price_eur": 26.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 26.9,
+            "delivery_days_min": 1,
+            "delivery_days_max": 1,
+            "seller_rating": 4.4,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Silber",
+              "extra_usb_c_cable_included": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "caller": "code",
+      "tool": "get_offers",
+      "arguments": {
+        "product_id": "PB-007"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-007",
+        "currency": "EUR",
+        "sorted_by": "total_price_eur ascending",
+        "filters": {
+          "max_total_price_eur": null,
+          "max_delivery_days": null,
+          "in_stock_only": false,
+          "min_seller_rating": null
+        },
+        "offers_total": 4,
+        "offers_returned": 4,
+        "offers": [
+          {
+            "offer_id": "PB-007-A2",
+            "seller": "Elektro am Markt",
+            "price_eur": 28.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 28.9,
+            "delivery_days_min": 3,
+            "delivery_days_max": 3,
+            "seller_rating": 4.6,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Blau",
+              "extra_usb_c_cable_included": true
+            }
+          },
+          {
+            "offer_id": "PB-007-A3",
+            "seller": "Elektronikversand Süd",
+            "price_eur": 27.9,
+            "shipping_eur": 1.9,
+            "total_price_eur": 29.8,
+            "delivery_days_min": 2,
+            "delivery_days_max": 2,
+            "seller_rating": 4.2,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": true
+            }
+          },
+          {
+            "offer_id": "PB-007-A1",
+            "seller": "Radio & TV am Ring",
+            "price_eur": 24.9,
+            "shipping_eur": 5.9,
+            "total_price_eur": 30.8,
+            "delivery_days_min": 5,
+            "delivery_days_max": 5,
+            "seller_rating": 3.9,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": false
+            }
+          },
+          {
+            "offer_id": "PB-007-A4",
+            "seller": "Handyservice Bahnhofstraße",
+            "price_eur": 31.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 31.9,
+            "delivery_days_min": 1,
+            "delivery_days_max": 1,
+            "seller_rating": 4.4,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "caller": "code",
+      "tool": "get_offers",
+      "arguments": {
+        "product_id": "PB-008"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-008",
+        "currency": "EUR",
+        "sorted_by": "total_price_eur ascending",
+        "filters": {
+          "max_total_price_eur": null,
+          "max_delivery_days": null,
+          "in_stock_only": false,
+          "min_seller_rating": null
+        },
+        "offers_total": 4,
+        "offers_returned": 4,
+        "offers": [
+          {
+            "offer_id": "PB-008-A4",
+            "seller": "Elektronikversand Süd",
+            "price_eur": 39.9,
+            "shipping_eur": 2.9,
+            "total_price_eur": 42.8,
+            "delivery_days_min": 1,
+            "delivery_days_max": 1,
+            "seller_rating": 4.2,
+            "availability": "out_of_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": true
+            }
+          },
+          {
+            "offer_id": "PB-008-A2",
+            "seller": "Leos Elektroladen",
+            "price_eur": 42.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 42.9,
+            "delivery_days_min": 2,
+            "delivery_days_max": 2,
+            "seller_rating": 4.8,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Blau",
+              "extra_usb_c_cable_included": false
+            }
+          },
+          {
+            "offer_id": "PB-008-A1",
+            "seller": "Radio & TV am Ring",
+            "price_eur": 38.9,
+            "shipping_eur": 6.9,
+            "total_price_eur": 45.8,
+            "delivery_days_min": 4,
+            "delivery_days_max": 4,
+            "seller_rating": 3.9,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": false
+            }
+          },
+          {
+            "offer_id": "PB-008-A3",
+            "seller": "Handyservice Bahnhofstraße",
+            "price_eur": 45.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 45.9,
+            "delivery_days_min": 3,
+            "delivery_days_max": 3,
+            "seller_rating": 4.4,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "caller": "code",
+      "tool": "get_offers",
+      "arguments": {
+        "product_id": "PB-009"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-009",
+        "currency": "EUR",
+        "sorted_by": "total_price_eur ascending",
+        "filters": {
+          "max_total_price_eur": null,
+          "max_delivery_days": null,
+          "in_stock_only": false,
+          "min_seller_rating": null
+        },
+        "offers_total": 4,
+        "offers_returned": 4,
+        "offers": [
+          {
+            "offer_id": "PB-009-A4",
+            "seller": "Technikmarkt West",
+            "price_eur": 34.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 34.9,
+            "delivery_days_min": 5,
+            "delivery_days_max": 5,
+            "seller_rating": 2.3,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Grau",
+              "extra_usb_c_cable_included": false
+            }
+          },
+          {
+            "offer_id": "PB-009-A1",
+            "seller": "Elektro am Markt",
+            "price_eur": 37.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 37.9,
+            "delivery_days_min": 4,
+            "delivery_days_max": 4,
+            "seller_rating": 4.6,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Silber",
+              "extra_usb_c_cable_included": false
+            }
+          },
+          {
+            "offer_id": "PB-009-A2",
+            "seller": "Elektronikversand Süd",
+            "price_eur": 36.9,
+            "shipping_eur": 2.9,
+            "total_price_eur": 39.8,
+            "delivery_days_min": 2,
+            "delivery_days_max": 2,
+            "seller_rating": 4.2,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": true
+            }
+          },
+          {
+            "offer_id": "PB-009-A3",
+            "seller": "Handyservice Bahnhofstraße",
+            "price_eur": 41.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 41.9,
+            "delivery_days_min": 2,
+            "delivery_days_max": 2,
+            "seller_rating": 4.4,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Silber",
+              "extra_usb_c_cable_included": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "caller": "code",
+      "tool": "get_offers",
+      "arguments": {
+        "product_id": "PB-010"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-010",
+        "currency": "EUR",
+        "sorted_by": "total_price_eur ascending",
+        "filters": {
+          "max_total_price_eur": null,
+          "max_delivery_days": null,
+          "in_stock_only": false,
+          "min_seller_rating": null
+        },
+        "offers_total": 3,
+        "offers_returned": 3,
+        "offers": [
+          {
+            "offer_id": "PB-010-A2",
+            "seller": "Leos Elektroladen",
+            "price_eur": 58.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 58.9,
+            "delivery_days_min": 3,
+            "delivery_days_max": 3,
+            "seller_rating": 4.8,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Silber",
+              "extra_usb_c_cable_included": true
+            }
+          },
+          {
+            "offer_id": "PB-010-A1",
+            "seller": "Radio & TV am Ring",
+            "price_eur": 54.9,
+            "shipping_eur": 5.9,
+            "total_price_eur": 60.8,
+            "delivery_days_min": 5,
+            "delivery_days_max": 5,
+            "seller_rating": 3.9,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": false
+            }
+          },
+          {
+            "offer_id": "PB-010-A3",
+            "seller": "Elektro am Markt",
+            "price_eur": 61.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 61.9,
+            "delivery_days_min": 1,
+            "delivery_days_max": 1,
+            "seller_rating": 4.6,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "caller": "code",
+      "tool": "get_offers",
+      "arguments": {
+        "product_id": "PB-011"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-011",
+        "currency": "EUR",
+        "sorted_by": "total_price_eur ascending",
+        "filters": {
+          "max_total_price_eur": null,
+          "max_delivery_days": null,
+          "in_stock_only": false,
+          "min_seller_rating": null
+        },
+        "offers_total": 4,
+        "offers_returned": 4,
+        "offers": [
+          {
+            "offer_id": "PB-011-A4",
+            "seller": "Technikmarkt West",
+            "price_eur": 69.9,
+            "shipping_eur": 4.9,
+            "total_price_eur": 74.8,
+            "delivery_days_min": 6,
+            "delivery_days_max": 6,
+            "seller_rating": 2.3,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Grau",
+              "extra_usb_c_cable_included": true
+            }
+          },
+          {
+            "offer_id": "PB-011-A1",
+            "seller": "Elektronikversand Süd",
+            "price_eur": 74.9,
+            "shipping_eur": 2.9,
+            "total_price_eur": 77.8,
+            "delivery_days_min": 4,
+            "delivery_days_max": 4,
+            "seller_rating": 4.2,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": true
+            }
+          },
+          {
+            "offer_id": "PB-011-A2",
+            "seller": "Leos Elektroladen",
+            "price_eur": 78.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 78.9,
+            "delivery_days_min": 2,
+            "delivery_days_max": 2,
+            "seller_rating": 4.8,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Silber",
+              "extra_usb_c_cable_included": true
+            }
+          },
+          {
+            "offer_id": "PB-011-A3",
+            "seller": "Handyservice Bahnhofstraße",
+            "price_eur": 83.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 83.9,
+            "delivery_days_min": 2,
+            "delivery_days_max": 2,
+            "seller_rating": 4.4,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "caller": "code",
+      "tool": "get_offers",
+      "arguments": {
+        "product_id": "PB-012"
+      },
+      "ok": true,
+      "seconds": 0.001,
+      "result": {
+        "product_id": "PB-012",
+        "currency": "EUR",
+        "sorted_by": "total_price_eur ascending",
+        "filters": {
+          "max_total_price_eur": null,
+          "max_delivery_days": null,
+          "in_stock_only": false,
+          "min_seller_rating": null
+        },
+        "offers_total": 4,
+        "offers_returned": 4,
+        "offers": [
+          {
+            "offer_id": "PB-012-A1",
+            "seller": "Technikmarkt West",
+            "price_eur": 24.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 24.9,
+            "delivery_days_min": 3,
+            "delivery_days_max": 3,
+            "seller_rating": 2.3,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Blau",
+              "extra_usb_c_cable_included": false
+            }
+          },
+          {
+            "offer_id": "PB-012-A2",
+            "seller": "Elektronikversand Süd",
+            "price_eur": 26.9,
+            "shipping_eur": 1.9,
+            "total_price_eur": 28.8,
+            "delivery_days_min": 1,
+            "delivery_days_max": 1,
+            "seller_rating": 4.2,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": false
+            }
+          },
+          {
+            "offer_id": "PB-012-A3",
+            "seller": "Elektro am Markt",
+            "price_eur": 28.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 28.9,
+            "delivery_days_min": 3,
+            "delivery_days_max": 3,
+            "seller_rating": 4.6,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Schwarz",
+              "extra_usb_c_cable_included": true
+            }
+          },
+          {
+            "offer_id": "PB-012-A4",
+            "seller": "Handyservice Bahnhofstraße",
+            "price_eur": 30.9,
+            "shipping_eur": 0.0,
+            "total_price_eur": 30.9,
+            "delivery_days_min": 2,
+            "delivery_days_max": 2,
+            "seller_rating": 4.4,
+            "availability": "in_stock",
+            "attributes": {
+              "color": "Weiß",
+              "extra_usb_c_cable_included": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "evaluation": {
+    "ranking": [
+      {
+        "offer_id": "PB-005-A2",
+        "product_id": "PB-005",
+        "product": "Nuvora Magnet 10",
+        "seller": "Elektro am Markt",
+        "price": "31,90 €",
+        "shipping": "0,00 €",
+        "total": "31,90 €",
+        "total_cents": 3190,
+        "delivery": "2 Werktagen",
+        "delivery_days_max": 2,
+        "seller_rating": 4.6,
+        "attributes": {
+          "capacity_mah": 10000,
+          "max_single_usb_c_output_w": 20,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 0,
+          "weight_g": 224,
+          "wireless_output_w": 15,
+          "integrated_usb_c_cable": false,
+          "color": "Weiß",
+          "extra_usb_c_cable_included": true
+        },
+        "score": 1.0,
+        "met": [
+          "lieferbar",
+          "kabellose Leistung: 15 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-005-A1",
+        "product_id": "PB-005",
+        "product": "Nuvora Magnet 10",
+        "seller": "Radio & TV am Ring",
+        "price": "26,90 €",
+        "shipping": "7,90 €",
+        "total": "34,80 €",
+        "total_cents": 3480,
+        "delivery": "3 Werktagen",
+        "delivery_days_max": 3,
+        "seller_rating": 3.9,
+        "attributes": {
+          "capacity_mah": 10000,
+          "max_single_usb_c_output_w": 20,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 0,
+          "weight_g": 224,
+          "wireless_output_w": 15,
+          "integrated_usb_c_cable": false,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": false
+        },
+        "score": 0.25641,
+        "met": [
+          "lieferbar",
+          "kabellose Leistung: 15 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-005-A3",
+        "product_id": "PB-005",
+        "product": "Nuvora Magnet 10",
+        "seller": "Handyservice Bahnhofstraße",
+        "price": "33,90 €",
+        "shipping": "1,90 €",
+        "total": "35,80 €",
+        "total_cents": 3580,
+        "delivery": "1 Werktag",
+        "delivery_days_max": 1,
+        "seller_rating": 4.4,
+        "attributes": {
+          "capacity_mah": 10000,
+          "max_single_usb_c_output_w": 20,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 0,
+          "weight_g": 224,
+          "wireless_output_w": 15,
+          "integrated_usb_c_cable": false,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": true
+        },
+        "score": 0.0,
+        "met": [
+          "lieferbar",
+          "kabellose Leistung: 15 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      }
+    ],
+    "excluded": [
+      {
+        "offer_id": "PB-001-A3",
+        "product_id": "PB-001",
+        "product": "PicoPort Mini 5",
+        "seller": "Technikmarkt West",
+        "price": "11,90 €",
+        "shipping": "0,00 €",
+        "total": "11,90 €",
+        "total_cents": 1190,
+        "delivery": "5 Werktagen",
+        "delivery_days_max": 5,
+        "seller_rating": 2.3,
+        "attributes": {
+          "capacity_mah": 5000,
+          "max_single_usb_c_output_w": 15,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 0,
+          "weight_g": 105,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Grau",
+          "extra_usb_c_cable_included": false
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-001-A2",
+        "product_id": "PB-001",
+        "product": "PicoPort Mini 5",
+        "seller": "Leos Elektroladen",
+        "price": "13,90 €",
+        "shipping": "0,00 €",
+        "total": "13,90 €",
+        "total_cents": 1390,
+        "delivery": "1 Werktag",
+        "delivery_days_max": 1,
+        "seller_rating": 4.8,
+        "attributes": {
+          "capacity_mah": 5000,
+          "max_single_usb_c_output_w": 15,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 0,
+          "weight_g": 105,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Blau",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-001-A1",
+        "product_id": "PB-001",
+        "product": "PicoPort Mini 5",
+        "seller": "Radio & TV am Ring",
+        "price": "10,90 €",
+        "shipping": "4,90 €",
+        "total": "15,80 €",
+        "total_cents": 1580,
+        "delivery": "4 Werktagen",
+        "delivery_days_max": 4,
+        "seller_rating": 3.9,
+        "attributes": {
+          "capacity_mah": 5000,
+          "max_single_usb_c_output_w": 15,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 0,
+          "weight_g": 105,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": false
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-002-A2",
+        "product_id": "PB-002",
+        "product": "PicoPort Mini 10",
+        "seller": "Elektro am Markt",
+        "price": "19,90 €",
+        "shipping": "0,00 €",
+        "total": "19,90 €",
+        "total_cents": 1990,
+        "delivery": "4 Werktagen",
+        "delivery_days_max": 4,
+        "seller_rating": 4.6,
+        "attributes": {
+          "capacity_mah": 10000,
+          "max_single_usb_c_output_w": 20,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 1,
+          "weight_g": 185,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-004-A1",
+        "product_id": "PB-004",
+        "product": "Nuvora Magnet 5",
+        "seller": "Elektro am Markt",
+        "price": "16,90 €",
+        "shipping": "4,90 €",
+        "total": "21,80 €",
+        "total_cents": 2180,
+        "delivery": "3 Werktagen",
+        "delivery_days_max": 3,
+        "seller_rating": 4.6,
+        "attributes": {
+          "capacity_mah": 5000,
+          "max_single_usb_c_output_w": 20,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 0,
+          "weight_g": 136,
+          "wireless_output_w": 7.5,
+          "integrated_usb_c_cable": false,
+          "color": "Weiß",
+          "extra_usb_c_cable_included": false
+        },
+        "violated": [
+          "kabellose Leistung: 7,5 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-002-A1",
+        "product_id": "PB-002",
+        "product": "PicoPort Mini 10",
+        "seller": "Elektronikversand Süd",
+        "price": "15,90 €",
+        "shipping": "5,90 €",
+        "total": "21,80 €",
+        "total_cents": 2180,
+        "delivery": "3 Werktagen",
+        "delivery_days_max": 3,
+        "seller_rating": 4.2,
+        "attributes": {
+          "capacity_mah": 10000,
+          "max_single_usb_c_output_w": 20,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 1,
+          "weight_g": 185,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": false
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-002-A3",
+        "product_id": "PB-002",
+        "product": "PicoPort Mini 10",
+        "seller": "Handyservice Bahnhofstraße",
+        "price": "20,90 €",
+        "shipping": "1,90 €",
+        "total": "22,80 €",
+        "total_cents": 2280,
+        "delivery": "1 Werktag",
+        "delivery_days_max": 1,
+        "seller_rating": 4.4,
+        "attributes": {
+          "capacity_mah": 10000,
+          "max_single_usb_c_output_w": 20,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 1,
+          "weight_g": 185,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Weiß",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-004-A3",
+        "product_id": "PB-004",
+        "product": "Nuvora Magnet 5",
+        "seller": "Handyservice Bahnhofstraße",
+        "price": "22,90 €",
+        "shipping": "0,00 €",
+        "total": "22,90 €",
+        "total_cents": 2290,
+        "delivery": "2 Werktagen",
+        "delivery_days_max": 2,
+        "seller_rating": 4.4,
+        "attributes": {
+          "capacity_mah": 5000,
+          "max_single_usb_c_output_w": 20,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 0,
+          "weight_g": 136,
+          "wireless_output_w": 7.5,
+          "integrated_usb_c_cable": false,
+          "color": "Weiß",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "kabellose Leistung: 7,5 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-003-A4",
+        "product_id": "PB-003",
+        "product": "PicoPort Mini 10 Plus",
+        "seller": "Technikmarkt West",
+        "price": "22,90 €",
+        "shipping": "0,00 €",
+        "total": "22,90 €",
+        "total_cents": 2290,
+        "delivery": "6 Werktagen",
+        "delivery_days_max": 6,
+        "seller_rating": 2.3,
+        "attributes": {
+          "capacity_mah": 10000,
+          "max_single_usb_c_output_w": 30,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 0,
+          "weight_g": 198,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": true,
+          "color": "Grau",
+          "extra_usb_c_cable_included": false
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-006-A1",
+        "product_id": "PB-006",
+        "product": "Nuvora Slim 10",
+        "seller": "Leos Elektroladen",
+        "price": "23,90 €",
+        "shipping": "0,00 €",
+        "total": "23,90 €",
+        "total_cents": 2390,
+        "delivery": "3 Werktagen",
+        "delivery_days_max": 3,
+        "seller_rating": 4.8,
+        "attributes": {
+          "capacity_mah": 10000,
+          "max_single_usb_c_output_w": 30,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 0,
+          "weight_g": 165,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Silber",
+          "extra_usb_c_cable_included": false
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-012-A1",
+        "product_id": "PB-012",
+        "product": "Teralume Duo 15",
+        "seller": "Technikmarkt West",
+        "price": "24,90 €",
+        "shipping": "0,00 €",
+        "total": "24,90 €",
+        "total_cents": 2490,
+        "delivery": "3 Werktagen",
+        "delivery_days_max": 3,
+        "seller_rating": 2.3,
+        "attributes": {
+          "capacity_mah": 15000,
+          "max_single_usb_c_output_w": 30,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 1,
+          "weight_g": 282,
+          "wireless_output_w": 10,
+          "integrated_usb_c_cable": true,
+          "color": "Blau",
+          "extra_usb_c_cable_included": false
+        },
+        "violated": [
+          "kabellose Leistung: 10 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-006-A2",
+        "product_id": "PB-006",
+        "product": "Nuvora Slim 10",
+        "seller": "Radio & TV am Ring",
+        "price": "21,90 €",
+        "shipping": "3,90 €",
+        "total": "25,80 €",
+        "total_cents": 2580,
+        "delivery": "4 Werktagen",
+        "delivery_days_max": 4,
+        "seller_rating": 3.9,
+        "attributes": {
+          "capacity_mah": 10000,
+          "max_single_usb_c_output_w": 30,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 0,
+          "weight_g": 165,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": false
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-003-A1",
+        "product_id": "PB-003",
+        "product": "PicoPort Mini 10 Plus",
+        "seller": "Elektronikversand Süd",
+        "price": "23,90 €",
+        "shipping": "2,90 €",
+        "total": "26,80 €",
+        "total_cents": 2680,
+        "delivery": "2 Werktagen",
+        "delivery_days_max": 2,
+        "seller_rating": 4.2,
+        "attributes": {
+          "capacity_mah": 10000,
+          "max_single_usb_c_output_w": 30,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 0,
+          "weight_g": 198,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": true,
+          "color": "Blau",
+          "extra_usb_c_cable_included": false
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-006-A3",
+        "product_id": "PB-006",
+        "product": "Nuvora Slim 10",
+        "seller": "Handyservice Bahnhofstraße",
+        "price": "26,90 €",
+        "shipping": "0,00 €",
+        "total": "26,90 €",
+        "total_cents": 2690,
+        "delivery": "1 Werktag",
+        "delivery_days_max": 1,
+        "seller_rating": 4.4,
+        "attributes": {
+          "capacity_mah": 10000,
+          "max_single_usb_c_output_w": 30,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 0,
+          "weight_g": 165,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Silber",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-003-A2",
+        "product_id": "PB-003",
+        "product": "PicoPort Mini 10 Plus",
+        "seller": "Leos Elektroladen",
+        "price": "26,90 €",
+        "shipping": "0,00 €",
+        "total": "26,90 €",
+        "total_cents": 2690,
+        "delivery": "3 Werktagen",
+        "delivery_days_max": 3,
+        "seller_rating": 4.8,
+        "attributes": {
+          "capacity_mah": 10000,
+          "max_single_usb_c_output_w": 30,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 0,
+          "weight_g": 198,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": true,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": false
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-012-A2",
+        "product_id": "PB-012",
+        "product": "Teralume Duo 15",
+        "seller": "Elektronikversand Süd",
+        "price": "26,90 €",
+        "shipping": "1,90 €",
+        "total": "28,80 €",
+        "total_cents": 2880,
+        "delivery": "1 Werktag",
+        "delivery_days_max": 1,
+        "seller_rating": 4.2,
+        "attributes": {
+          "capacity_mah": 15000,
+          "max_single_usb_c_output_w": 30,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 1,
+          "weight_g": 282,
+          "wireless_output_w": 10,
+          "integrated_usb_c_cable": true,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": false
+        },
+        "violated": [
+          "kabellose Leistung: 10 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-003-A3",
+        "product_id": "PB-003",
+        "product": "PicoPort Mini 10 Plus",
+        "seller": "Radio & TV am Ring",
+        "price": "28,90 €",
+        "shipping": "0,00 €",
+        "total": "28,90 €",
+        "total_cents": 2890,
+        "delivery": "1 Werktag",
+        "delivery_days_max": 1,
+        "seller_rating": 3.9,
+        "attributes": {
+          "capacity_mah": 10000,
+          "max_single_usb_c_output_w": 30,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 0,
+          "weight_g": 198,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": true,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-007-A2",
+        "product_id": "PB-007",
+        "product": "Teralume Travel 20",
+        "seller": "Elektro am Markt",
+        "price": "28,90 €",
+        "shipping": "0,00 €",
+        "total": "28,90 €",
+        "total_cents": 2890,
+        "delivery": "3 Werktagen",
+        "delivery_days_max": 3,
+        "seller_rating": 4.6,
+        "attributes": {
+          "capacity_mah": 20000,
+          "max_single_usb_c_output_w": 30,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 1,
+          "weight_g": 310,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Blau",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-012-A3",
+        "product_id": "PB-012",
+        "product": "Teralume Duo 15",
+        "seller": "Elektro am Markt",
+        "price": "28,90 €",
+        "shipping": "0,00 €",
+        "total": "28,90 €",
+        "total_cents": 2890,
+        "delivery": "3 Werktagen",
+        "delivery_days_max": 3,
+        "seller_rating": 4.6,
+        "attributes": {
+          "capacity_mah": 15000,
+          "max_single_usb_c_output_w": 30,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 1,
+          "weight_g": 282,
+          "wireless_output_w": 10,
+          "integrated_usb_c_cable": true,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "kabellose Leistung: 10 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-007-A3",
+        "product_id": "PB-007",
+        "product": "Teralume Travel 20",
+        "seller": "Elektronikversand Süd",
+        "price": "27,90 €",
+        "shipping": "1,90 €",
+        "total": "29,80 €",
+        "total_cents": 2980,
+        "delivery": "2 Werktagen",
+        "delivery_days_max": 2,
+        "seller_rating": 4.2,
+        "attributes": {
+          "capacity_mah": 20000,
+          "max_single_usb_c_output_w": 30,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 1,
+          "weight_g": 310,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-007-A1",
+        "product_id": "PB-007",
+        "product": "Teralume Travel 20",
+        "seller": "Radio & TV am Ring",
+        "price": "24,90 €",
+        "shipping": "5,90 €",
+        "total": "30,80 €",
+        "total_cents": 3080,
+        "delivery": "5 Werktagen",
+        "delivery_days_max": 5,
+        "seller_rating": 3.9,
+        "attributes": {
+          "capacity_mah": 20000,
+          "max_single_usb_c_output_w": 30,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 1,
+          "weight_g": 310,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": false
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-012-A4",
+        "product_id": "PB-012",
+        "product": "Teralume Duo 15",
+        "seller": "Handyservice Bahnhofstraße",
+        "price": "30,90 €",
+        "shipping": "0,00 €",
+        "total": "30,90 €",
+        "total_cents": 3090,
+        "delivery": "2 Werktagen",
+        "delivery_days_max": 2,
+        "seller_rating": 4.4,
+        "attributes": {
+          "capacity_mah": 15000,
+          "max_single_usb_c_output_w": 30,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 1,
+          "weight_g": 282,
+          "wireless_output_w": 10,
+          "integrated_usb_c_cable": true,
+          "color": "Weiß",
+          "extra_usb_c_cable_included": false
+        },
+        "violated": [
+          "kabellose Leistung: 10 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-007-A4",
+        "product_id": "PB-007",
+        "product": "Teralume Travel 20",
+        "seller": "Handyservice Bahnhofstraße",
+        "price": "31,90 €",
+        "shipping": "0,00 €",
+        "total": "31,90 €",
+        "total_cents": 3190,
+        "delivery": "1 Werktag",
+        "delivery_days_max": 1,
+        "seller_rating": 4.4,
+        "attributes": {
+          "capacity_mah": 20000,
+          "max_single_usb_c_output_w": 30,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 1,
+          "weight_g": 310,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-009-A4",
+        "product_id": "PB-009",
+        "product": "Fennvolt Work 20",
+        "seller": "Technikmarkt West",
+        "price": "34,90 €",
+        "shipping": "0,00 €",
+        "total": "34,90 €",
+        "total_cents": 3490,
+        "delivery": "5 Werktagen",
+        "delivery_days_max": 5,
+        "seller_rating": 2.3,
+        "attributes": {
+          "capacity_mah": 20000,
+          "max_single_usb_c_output_w": 65,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 1,
+          "weight_g": 332,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Grau",
+          "extra_usb_c_cable_included": false
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-009-A1",
+        "product_id": "PB-009",
+        "product": "Fennvolt Work 20",
+        "seller": "Elektro am Markt",
+        "price": "37,90 €",
+        "shipping": "0,00 €",
+        "total": "37,90 €",
+        "total_cents": 3790,
+        "delivery": "4 Werktagen",
+        "delivery_days_max": 4,
+        "seller_rating": 4.6,
+        "attributes": {
+          "capacity_mah": 20000,
+          "max_single_usb_c_output_w": 65,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 1,
+          "weight_g": 332,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Silber",
+          "extra_usb_c_cable_included": false
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-009-A2",
+        "product_id": "PB-009",
+        "product": "Fennvolt Work 20",
+        "seller": "Elektronikversand Süd",
+        "price": "36,90 €",
+        "shipping": "2,90 €",
+        "total": "39,80 €",
+        "total_cents": 3980,
+        "delivery": "2 Werktagen",
+        "delivery_days_max": 2,
+        "seller_rating": 4.2,
+        "attributes": {
+          "capacity_mah": 20000,
+          "max_single_usb_c_output_w": 65,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 1,
+          "weight_g": 332,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-009-A3",
+        "product_id": "PB-009",
+        "product": "Fennvolt Work 20",
+        "seller": "Handyservice Bahnhofstraße",
+        "price": "41,90 €",
+        "shipping": "0,00 €",
+        "total": "41,90 €",
+        "total_cents": 4190,
+        "delivery": "2 Werktagen",
+        "delivery_days_max": 2,
+        "seller_rating": 4.4,
+        "attributes": {
+          "capacity_mah": 20000,
+          "max_single_usb_c_output_w": 65,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 1,
+          "weight_g": 332,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Silber",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-008-A2",
+        "product_id": "PB-008",
+        "product": "Teralume Travel 20 Pro",
+        "seller": "Leos Elektroladen",
+        "price": "42,90 €",
+        "shipping": "0,00 €",
+        "total": "42,90 €",
+        "total_cents": 4290,
+        "delivery": "2 Werktagen",
+        "delivery_days_max": 2,
+        "seller_rating": 4.8,
+        "attributes": {
+          "capacity_mah": 20000,
+          "max_single_usb_c_output_w": 65,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 1,
+          "weight_g": 355,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": true,
+          "color": "Blau",
+          "extra_usb_c_cable_included": false
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-008-A1",
+        "product_id": "PB-008",
+        "product": "Teralume Travel 20 Pro",
+        "seller": "Radio & TV am Ring",
+        "price": "38,90 €",
+        "shipping": "6,90 €",
+        "total": "45,80 €",
+        "total_cents": 4580,
+        "delivery": "4 Werktagen",
+        "delivery_days_max": 4,
+        "seller_rating": 3.9,
+        "attributes": {
+          "capacity_mah": 20000,
+          "max_single_usb_c_output_w": 65,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 1,
+          "weight_g": 355,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": true,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": false
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-008-A3",
+        "product_id": "PB-008",
+        "product": "Teralume Travel 20 Pro",
+        "seller": "Handyservice Bahnhofstraße",
+        "price": "45,90 €",
+        "shipping": "0,00 €",
+        "total": "45,90 €",
+        "total_cents": 4590,
+        "delivery": "3 Werktagen",
+        "delivery_days_max": 3,
+        "seller_rating": 4.4,
+        "attributes": {
+          "capacity_mah": 20000,
+          "max_single_usb_c_output_w": 65,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 1,
+          "weight_g": 355,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": true,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-010-A2",
+        "product_id": "PB-010",
+        "product": "Fennvolt Work 24",
+        "seller": "Leos Elektroladen",
+        "price": "58,90 €",
+        "shipping": "0,00 €",
+        "total": "58,90 €",
+        "total_cents": 5890,
+        "delivery": "3 Werktagen",
+        "delivery_days_max": 3,
+        "seller_rating": 4.8,
+        "attributes": {
+          "capacity_mah": 24000,
+          "max_single_usb_c_output_w": 100,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 1,
+          "weight_g": 465,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Silber",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-010-A1",
+        "product_id": "PB-010",
+        "product": "Fennvolt Work 24",
+        "seller": "Radio & TV am Ring",
+        "price": "54,90 €",
+        "shipping": "5,90 €",
+        "total": "60,80 €",
+        "total_cents": 6080,
+        "delivery": "5 Werktagen",
+        "delivery_days_max": 5,
+        "seller_rating": 3.9,
+        "attributes": {
+          "capacity_mah": 24000,
+          "max_single_usb_c_output_w": 100,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 1,
+          "weight_g": 465,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": false
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-010-A3",
+        "product_id": "PB-010",
+        "product": "Fennvolt Work 24",
+        "seller": "Elektro am Markt",
+        "price": "61,90 €",
+        "shipping": "0,00 €",
+        "total": "61,90 €",
+        "total_cents": 6190,
+        "delivery": "1 Werktag",
+        "delivery_days_max": 1,
+        "seller_rating": 4.6,
+        "attributes": {
+          "capacity_mah": 24000,
+          "max_single_usb_c_output_w": 100,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 1,
+          "weight_g": 465,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-011-A4",
+        "product_id": "PB-011",
+        "product": "Fennvolt Work 27 Max",
+        "seller": "Technikmarkt West",
+        "price": "69,90 €",
+        "shipping": "4,90 €",
+        "total": "74,80 €",
+        "total_cents": 7480,
+        "delivery": "6 Werktagen",
+        "delivery_days_max": 6,
+        "seller_rating": 2.3,
+        "attributes": {
+          "capacity_mah": 27000,
+          "max_single_usb_c_output_w": 140,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 1,
+          "weight_g": 570,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Grau",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-011-A1",
+        "product_id": "PB-011",
+        "product": "Fennvolt Work 27 Max",
+        "seller": "Elektronikversand Süd",
+        "price": "74,90 €",
+        "shipping": "2,90 €",
+        "total": "77,80 €",
+        "total_cents": 7780,
+        "delivery": "4 Werktagen",
+        "delivery_days_max": 4,
+        "seller_rating": 4.2,
+        "attributes": {
+          "capacity_mah": 27000,
+          "max_single_usb_c_output_w": 140,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 1,
+          "weight_g": 570,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-011-A2",
+        "product_id": "PB-011",
+        "product": "Fennvolt Work 27 Max",
+        "seller": "Leos Elektroladen",
+        "price": "78,90 €",
+        "shipping": "0,00 €",
+        "total": "78,90 €",
+        "total_cents": 7890,
+        "delivery": "2 Werktagen",
+        "delivery_days_max": 2,
+        "seller_rating": 4.8,
+        "attributes": {
+          "capacity_mah": 27000,
+          "max_single_usb_c_output_w": 140,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 1,
+          "weight_g": 570,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Silber",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-011-A3",
+        "product_id": "PB-011",
+        "product": "Fennvolt Work 27 Max",
+        "seller": "Handyservice Bahnhofstraße",
+        "price": "83,90 €",
+        "shipping": "0,00 €",
+        "total": "83,90 €",
+        "total_cents": 8390,
+        "delivery": "2 Werktagen",
+        "delivery_days_max": 2,
+        "seller_rating": 4.4,
+        "attributes": {
+          "capacity_mah": 27000,
+          "max_single_usb_c_output_w": 140,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 1,
+          "weight_g": 570,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": false,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-004-A2",
+        "product_id": "PB-004",
+        "product": "Nuvora Magnet 5",
+        "seller": "Elektronikversand Süd",
+        "price": "18,90 €",
+        "shipping": "1,90 €",
+        "total": "20,80 €",
+        "total_cents": 2080,
+        "delivery": "2 Werktagen",
+        "delivery_days_max": 2,
+        "seller_rating": 4.2,
+        "attributes": {
+          "capacity_mah": 5000,
+          "max_single_usb_c_output_w": 20,
+          "usb_c_output_ports": 1,
+          "usb_a_output_ports": 0,
+          "weight_g": 136,
+          "wireless_output_w": 7.5,
+          "integrated_usb_c_cable": false,
+          "color": "Blau",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "ausverkauft",
+          "kabellose Leistung: 7,5 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      },
+      {
+        "offer_id": "PB-008-A4",
+        "product_id": "PB-008",
+        "product": "Teralume Travel 20 Pro",
+        "seller": "Elektronikversand Süd",
+        "price": "39,90 €",
+        "shipping": "2,90 €",
+        "total": "42,80 €",
+        "total_cents": 4280,
+        "delivery": "1 Werktag",
+        "delivery_days_max": 1,
+        "seller_rating": 4.2,
+        "attributes": {
+          "capacity_mah": 20000,
+          "max_single_usb_c_output_w": 65,
+          "usb_c_output_ports": 2,
+          "usb_a_output_ports": 1,
+          "weight_g": 355,
+          "wireless_output_w": 0,
+          "integrated_usb_c_cable": true,
+          "color": "Schwarz",
+          "extra_usb_c_cable_included": true
+        },
+        "violated": [
+          "ausverkauft",
+          "kabellose Leistung: 0 W (verlangt: kabellose Leistung mindestens 15 W)"
+        ]
+      }
+    ]
+  },
+  "attempts": null,
+  "result": {
+    "status": "empfehlung",
+    "hint": null,
+    "offer": {
+      "offer_id": "PB-005-A2",
+      "product_id": "PB-005",
+      "product": "Nuvora Magnet 10",
+      "seller": "Elektro am Markt",
+      "price": "31,90 €",
+      "shipping": "0,00 €",
+      "total": "31,90 €",
+      "total_cents": 3190,
+      "delivery": "2 Werktagen",
+      "delivery_days_max": 2,
+      "seller_rating": 4.6,
+      "attributes": {
+        "capacity_mah": 10000,
+        "max_single_usb_c_output_w": 20,
+        "usb_c_output_ports": 1,
+        "usb_a_output_ports": 0,
+        "weight_g": 224,
+        "wireless_output_w": 15,
+        "integrated_usb_c_cable": false,
+        "color": "Weiß",
+        "extra_usb_c_cable_included": true
+      },
+      "score": 1.0,
+      "met": [
+        "lieferbar",
+        "kabellose Leistung: 15 W (verlangt: kabellose Leistung mindestens 15 W)"
+      ]
+    }
+  },
+  "answer": {
+    "text": "Die Empfehlung ist die Nuvora Magnet 10 von Elektro am Markt mit einem Gesamtpreis von 31,90 € und einer Lieferung in 2 Werktagen. Dieses Angebot ist 2,90 € günstiger als das nächstbeste passende Produkt von Radio & TV am Ring, das für 34,80 € in 3 Werktagen geliefert wird. Beide Modelle erfüllen Ihre Vorgabe für eine kabellose Leistung von mindestens 15 Watt.",
+    "source": "model",
+    "rejected": []
+  },
+  "error": null,
+  "llm_calls": [
+    {
+      "phase": "verstehen",
+      "seconds": 9.36,
+      "prompt_tokens": 853,
+      "completion_tokens": 160,
+      "finish_reason": "stop"
+    },
+    {
+      "phase": "abrufen",
+      "seconds": 10.16,
+      "prompt_tokens": 1505,
+      "completion_tokens": 72,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "phase": "abrufen",
+      "seconds": 19.14,
+      "prompt_tokens": 2441,
+      "completion_tokens": 467,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "phase": "abrufen",
+      "seconds": 20.69,
+      "prompt_tokens": 4979,
+      "completion_tokens": 161,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "phase": "abrufen",
+      "seconds": 4.31,
+      "prompt_tokens": 5692,
+      "completion_tokens": 3,
+      "finish_reason": "stop"
+    },
+    {
+      "phase": "begruenden",
+      "seconds": 9.69,
+      "prompt_tokens": 1026,
+      "completion_tokens": 97,
+      "finish_reason": "stop"
+    }
+  ],
+  "seconds": 73.8,
+  "order_id": "versandkosten",
+  "expected_offer_id": "PB-005-A2"
+}

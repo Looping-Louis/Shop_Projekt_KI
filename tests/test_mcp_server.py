@@ -132,7 +132,7 @@ class SharedBehaviour:
         offer = next(o for o in result["offers"] if o["offer_id"] == "PB-002-A3")
         self.assertEqual((offer["delivery_days_min"], offer["delivery_days_max"]), (1, 1))
         self.assertEqual(offer["availability"], "in_stock")
-        self.assertEqual(offer["seller_rating"], 4.9)
+        self.assertEqual(offer["seller_rating"], 4.4)
 
     async def test_product_without_offers(self):
         self.use_synthetic_catalog()
@@ -162,7 +162,7 @@ class VariantATest(SharedBehaviour, McpTestCase):
 
     async def test_offers_without_total_sorted_by_id(self):
         result = await self.call_ok("get_offers", product_id="PB-003")
-        self.assertEqual([o["offer_id"] for o in result["offers"]], ["PB-003-A1", "PB-003-A2", "PB-003-A3"])
+        self.assertEqual([o["offer_id"] for o in result["offers"]], ["PB-003-A1", "PB-003-A2", "PB-003-A3", "PB-003-A4"])
         for offer in result["offers"]:
             self.assertNotIn("total_price_eur", offer)
 
@@ -191,7 +191,7 @@ class VariantBTest(SharedBehaviour, McpTestCase):
         self.assertEqual(totals, sorted(totals))
         # A1 hat den niedrigeren Artikelpreis (10,90), ist mit Versand aber teurer (15,80).
         self.assertEqual([(o["offer_id"], o["total_price_eur"]) for o in result["offers"]],
-                         [("PB-001-A2", 13.9), ("PB-001-A1", 15.8)])
+                         [("PB-001-A3", 11.9), ("PB-001-A2", 13.9), ("PB-001-A1", 15.8)])
 
     async def test_filters(self):
         result = await self.call_ok("get_offers", product_id="PB-007", max_delivery_days=2)
@@ -204,6 +204,18 @@ class VariantBTest(SharedBehaviour, McpTestCase):
         result = await self.call_ok("get_offers", product_id="PB-007", max_total_price_eur=5)
         self.assertEqual(result["offers"], [])
         self.assertIn("Filter", result["note"])
+
+    async def test_rating_filter(self):
+        # Demo-Fall 3: Der günstigste Händler (2,3 Sterne) und der zweitgünstigste (4,2) fallen heraus.
+        result = await self.call_ok("get_offers", product_id="PB-012", min_seller_rating=4.5)
+        self.assertEqual([o["offer_id"] for o in result["offers"]], ["PB-012-A3"])
+        self.assertEqual((result["offers_total"], result["offers_returned"]), (4, 1))
+        self.assertEqual(result["filters"]["min_seller_rating"], 4.5)
+
+    async def test_rating_filter_skips_unknown_rating(self):
+        self.use_synthetic_catalog()
+        result = await self.call_ok("get_offers", product_id="T-1", min_seller_rating=1)
+        self.assertEqual([o["offer_id"] for o in result["offers"]], ["T-1-A1"])
 
     async def test_in_stock_filter(self):
         self.use_synthetic_catalog()
@@ -218,6 +230,7 @@ class VariantBTest(SharedBehaviour, McpTestCase):
 
     async def test_invalid_filter_value(self):
         await self.call_error("get_offers", product_id="PB-007", max_total_price_eur=-1)
+        await self.call_error("get_offers", product_id="PB-007", min_seller_rating=6)
 
     async def test_helpful_error_message(self):
         text = await self.call_error("get_offers", product_id="PB-999")
@@ -233,7 +246,7 @@ class CatalogDataTest(unittest.TestCase):
         self.assertGreaterEqual(len(counts), 10)
         self.assertTrue(all(2 <= count <= 4 for count in counts))
         offers = [offer for product_id in catalog.products for offer in catalog.offers_for(product_id)]
-        self.assertTrue(all(offer.in_stock is True for offer in offers))
+        self.assertTrue(all(offer.in_stock is not None for offer in offers))  # Verfügbarkeit überall angegeben
         self.assertTrue(all(offer.delivery_days is not None for offer in offers))
 
 

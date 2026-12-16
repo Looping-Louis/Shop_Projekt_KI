@@ -227,6 +227,14 @@ class CodeModeTest(AgentTestCase):
         runs = await self.check(raw_policy(product_name="Nuvora Slim 50"), None)
         self.assertIn("gibt es im Shop nicht", runs[0]["result"]["hint"])
 
+    async def test_min_rating_excludes_the_cheapest(self):
+        # Demo-Fall 3: Ohne Vorgabe gewinnt das günstigste Angebot, mit 4,5 Sternen fällt es heraus.
+        await self.check(raw_policy(product_name="Teralume Duo 15", preferences=prefer("total_price")), "PB-012-A1")
+        runs = await self.check(raw_policy(product_name="Teralume Duo 15", min_seller_rating=4.5,
+                                           preferences=prefer("total_price")), "PB-012-A3")
+        self.assertEqual({item["offer_id"] for item in runs[0]["evaluation"]["excluded"]},
+                         {"PB-012-A1", "PB-012-A2", "PB-012-A4"})
+
 
 class DeliveryTradeoffTest(AgentTestCase):
     async def test_euro_per_saved_workday_changes_winner(self):
@@ -315,6 +323,14 @@ class FlowTest(AgentTestCase):
         self.assertEqual(run["result"]["offer"]["offer_id"], "PB-006-A1")
         self.assertIn(("code", "get_offers"), [(c["caller"], c["tool"]) for c in run["tool_calls"]])
 
+    async def test_rating_filter_answer_is_completed(self):
+        policy = raw_policy(product_name="Teralume Duo 15", min_seller_rating=4.5, preferences=prefer("total_price"))
+        llm = FakeLlm(policy, [[("get_offers", {"product_id": "PB-012", "min_seller_rating": 4.5})]])
+        run = await self.run_agent(llm, "B")
+        self.assertEqual(run["result"]["offer"]["offer_id"], "PB-012-A3")
+        # Das Programm lädt die volle Liste nach, damit es die Ausschlüsse begründen kann.
+        self.assertIn("PB-012-A1", {item["offer_id"] for item in run["evaluation"]["excluded"]})
+
     async def test_bad_tool_calls_go_back_to_the_model(self):
         llm = FakeLlm(self.policy, [[("get_offers", "kein json"), ("gibt_es_nicht", {}), ("get_offers", {"product_id": "PB-999"})],
                                     [("search_products", {"query": "Slim 10"})]])
@@ -338,23 +354,24 @@ class FlowTest(AgentTestCase):
         self.assertEqual(run["answer"]["rejected"][0]["unsupported_numbers"], [7])
 
     async def test_price_gap_is_given_to_the_model(self):
-        run = await self.run_agent(FakeLlm(self.policy, text="Das sind 0,90 € weniger als beim nächsten Angebot."))
+        run = await self.run_agent(FakeLlm(self.policy, text="Das sind 1,90 € weniger als beim nächsten Angebot."))
         self.assertEqual(run["answer"]["source"], "model")
         self.assertIsNone(agent.price_gap([{"total_cents": 100}, {"total_cents": None}]))
 
     async def test_wrong_superlative_is_replaced(self):
-        # So formuliert von qwen3.5:9b in einem echten Lauf. Am günstigsten ist Stromregal mit 23,90 €.
+        # Muster aus einem echten Lauf von qwen3.5:9b, Händler und Preise an den Katalog vom 16.12. angepasst.
+        # Am günstigsten ist Leos Elektroladen mit 23,90 €.
         policy = {**self.policy, "max_total_price_eur": 24, "max_delivery_days": 1}
-        run = await self.run_agent(FakeLlm(policy, text="Das günstigste Produkt von Voltversand kostet insgesamt 24,80 €."))
+        run = await self.run_agent(FakeLlm(policy, text="Das günstigste Produkt von Radio & TV am Ring kostet insgesamt 25,80 €."))
         self.assertEqual(run["result"]["status"], "kein_passendes_angebot")
         self.assertEqual((run["answer"]["source"], len(run["answer"]["rejected"][0]["wrong_claims"])), ("code", 1))
-        run = await self.run_agent(FakeLlm(policy, text="Am günstigsten ist Stromregal mit 23,90 €. Am schnellsten "
-                                                        "liefert Ladepunkt Direkt in einem Werktag."))
+        run = await self.run_agent(FakeLlm(policy, text="Am günstigsten ist Leos Elektroladen mit 23,90 €. Am schnellsten "
+                                                        "liefert Handyservice Bahnhofstraße in einem Werktag."))
         self.assertEqual(run["answer"]["source"], "model")
 
     async def test_day_comparisons_are_not_accepted(self):
         # Aus echten Läufen von qwen3.5:9b: falscher Abstand (3 statt 1 sind zwei Tage) und falsche Richtung.
-        for text in ("Stromregal ist günstiger, braucht aber drei Werktage länger.", "Der Preis ist niedriger bei nur einem Tag längerer Lieferzeit."):
+        for text in ("Leos Elektroladen ist günstiger, braucht aber drei Werktage länger.", "Der Preis ist niedriger bei nur einem Tag längerer Lieferzeit."):
             run = await self.run_agent(FakeLlm(self.policy, text=text))
             self.assertEqual((run["answer"]["source"], len(run["answer"]["rejected"])), ("code", 2))
 
@@ -379,7 +396,7 @@ class FlowTest(AgentTestCase):
         best = {"guenstigstes": None, "schnellstes": {"delivery_days_max": 1}}
         text = "Das ist das schnellste Angebot innerhalb von vier Werktagen."
         self.assertEqual(agent.wrong_superlatives(text, best, 4), [])
-        self.assertEqual(len(agent.wrong_superlatives("Am schnellsten ist Voltversand in vier Werktagen.", best, 4)), 1)
+        self.assertEqual(len(agent.wrong_superlatives("Am schnellsten ist Elektronikversand Süd in vier Werktagen.", best, 4)), 1)
 
 
 class ModelModesTest(AgentTestCase):
@@ -387,7 +404,7 @@ class ModelModesTest(AgentTestCase):
     fetch = [[("search_products", {"query": "Magnet 10"}), ("get_product_details", {"product_id": "PB-005"}),
               ("get_offers", {"product_id": "PB-005"})]]
     wrong = {"result": "recommendation", "offer_id": "PB-005-A3", "total_price_eur": 34.9, "delivery_days_max": 1, "explanation": "x"}
-    right = {"result": "recommendation", "offer_id": "PB-005-A2", "total_price_eur": 32.9, "delivery_days_max": 3, "explanation": "y"}
+    right = {"result": "recommendation", "offer_id": "PB-005-A2", "total_price_eur": 31.9, "delivery_days_max": 2, "explanation": "y"}
 
     async def test_model_mode_keeps_wrong_choice_but_logs_problems(self):
         run = await self.run_agent(FakeLlm(self.policy, self.fetch, decisions=[self.wrong]), "A", "model")
@@ -400,7 +417,8 @@ class ModelModesTest(AgentTestCase):
         llm = FakeLlm(self.policy, self.fetch, decisions=[self.wrong, self.right])
         run = await self.run_agent(llm, "A", "model+code")
         self.assertEqual((run["result"]["status"], run["result"]["offer"]["offer_id"]), (agent.RECOMMENDATION, "PB-005-A2"))
-        self.assertIn("36,80 €", llm.seen[-1][1][-1]["content"])
+        self.assertIn("35,80 €", llm.seen[-1][1][-1]["content"])
+        self.assertIn("Vom Programm geprüft im zweiten Versuch", "\n".join(agent.result_lines(run, "http://shop")))
 
     async def test_checked_mode_rejects_after_second_failure(self):
         invented = {**self.wrong, "offer_id": "PB-005-A9"}
@@ -459,6 +477,22 @@ class DialogTest(unittest.TestCase):
 
 
 class BatchTest(unittest.TestCase):
+    def test_runs_dir_and_data_source_are_used(self):
+        run = {"result": {"status": agent.NO_MATCH, "offer": None}, "seconds": 1.0}
+        with tempfile.TemporaryDirectory() as directory:
+            orders = Path(directory) / "auftraege.json"
+            orders.write_text(json.dumps([{"id": "fall", "order": "Auftrag"}]))
+            folder = Path(directory) / "v1" / "qwen"
+            with (
+                contextlib.redirect_stdout(io.StringIO()),
+                patch.dict(os.environ, {"CATALOG_SOURCE": "json"}),
+                patch.object(agent, "run_order", AsyncMock(return_value=run)) as run_order,
+                patch("agent_llm.openai.AsyncOpenAI", return_value=SimpleNamespace(close=AsyncMock())),
+            ):
+                self.assertEqual(agent.main(["--orders", str(orders), "--runs-dir", str(folder)]), 0)
+            self.assertEqual(len(list(folder.glob("*_fall.json"))), 1)
+        self.assertEqual(run_order.call_args.kwargs["data"]["catalog_source"], "json")
+
     def test_expected_result_is_logged_only_after_the_run(self):
         run = {"result": {"status": agent.RECOMMENDATION, "offer": {"offer_id": "PB-006-A1"}}, "seconds": 1.0}
         with tempfile.TemporaryDirectory() as directory:
@@ -475,6 +509,19 @@ class BatchTest(unittest.TestCase):
         self.assertNotIn("PB-006-A1", repr(run_order.call_args))
         self.assertEqual(saved["expected_offer_id"], "PB-006-A1")
         self.assertIn("1 von 1 Läufen wie erwartet", output.getvalue())
+
+
+class DataSettingsTest(unittest.TestCase):
+    def test_data_source_is_logged_without_credentials(self):
+        secret = {"MONGODB_URI": "mongodb+srv://nutzer:geheim@cluster.example"}
+        with patch.dict(os.environ, {**secret, "CATALOG_SOURCE": "json", "CATALOG_PATH": "/tmp/katalog.json"}):
+            data = agent.data_settings(None)
+        self.assertEqual(data, {"mcp": "stdio", "catalog_source": "json", "catalog_path": "/tmp/katalog.json"})
+        with patch.dict(os.environ, secret, clear=True):
+            data = agent.data_settings(None)
+        self.assertEqual((data["catalog_source"], data["catalog_path"]), ("mongodb", None))
+        self.assertNotIn("geheim", json.dumps(data))
+        self.assertEqual(agent.data_settings("http://127.0.0.1:8000/mcp")["mcp"], "http://127.0.0.1:8000/mcp")
 
 
 class SeparationTest(unittest.TestCase):
@@ -512,6 +559,39 @@ class ShopLinksTest(AgentTestCase):
         self.assertIn(f"  Im Shop prüfen: {expected_link}", lines)
 
 
+class OutputTest(AgentTestCase):
+    policy = raw_policy(product_name="Teralume Duo 15", min_seller_rating=4.5, preferences=prefer("total_price"))
+
+    async def test_stages_explain_the_waiting_time(self):
+        for mode, expected in (("code", ["verstehen", "abrufen", "vervollstaendigen", "entscheiden", "begruenden"]),
+                               ("model+code", ["verstehen", "abrufen", "entscheiden"])):
+            with self.subTest(mode=mode):
+                events = []
+                decision = {"result": "no_match", "offer_id": None, "total_price_eur": None,
+                            "delivery_days_max": None, "explanation": "x"}
+                run = await self.run_agent(FakeLlm(self.policy, decisions=[decision]), mode=mode,
+                                           on_event=lambda kind, data: events.append((kind, data)))
+                self.assertEqual([item["stage"] for item in run["stages"]], expected)
+                self.assertEqual([kind for kind, _ in events[:2]], ["stage", "policy"])
+                self.assertTrue(agent.stage_line(run["stages"][0]).endswith("Modell liest den Auftrag …"))
+
+    async def test_show_offers_makes_the_variants_visible(self):
+        calls = {}
+        for variant, arguments in (("A", {"product_id": "PB-012"}),
+                                   ("B", {"product_id": "PB-012", "min_seller_rating": 4.5})):
+            run = await self.run_agent(FakeLlm(self.policy, [[("get_offers", arguments)]]), variant)
+            calls[variant] = run["tool_calls"][0]
+        lines_a, lines_b = agent.offer_lines(calls["A"]), agent.offer_lines(calls["B"])
+        self.assertEqual(sum("PB-012-A" in line for line in lines_a), 4)
+        self.assertIn("Kein Gesamtpreis geliefert", "\n".join(lines_a))
+        self.assertIn("1 von 4 Angeboten (gefiltert)", agent.tool_line(calls["B"]))
+        row = next(line for line in lines_b if "PB-012-A3" in line)
+        self.assertEqual(row.count("28,90 €"), 2)  # Artikelpreis und Gesamtpreis
+        self.assertIn("4,6", row)
+        self.assertIn("Sortierung laut Server", "\n".join(lines_b))
+        self.assertEqual(agent.offer_lines(run["tool_calls"][-1] | {"tool": "search_products"}), [])
+
+
 class ReplayTest(AgentTestCase):
     async def test_replay_is_clearly_marked(self):
         run = await self.run_agent(FakeLlm(FlowTest.policy))
@@ -523,6 +603,22 @@ class ReplayTest(AgentTestCase):
                 await asyncio.to_thread(agent.replay, path, "http://shop")
         self.assertEqual(output.getvalue().count("KEIN LIVE-LAUF"), 2)
         self.assertIn("http://shop/produkte/PB-006#angebot-PB-006-A1", output.getvalue())
+
+    async def test_replay_keeps_the_live_order_and_can_show_offers(self):
+        llm = FakeLlm(OutputTest.policy, [[("get_offers", {"product_id": "PB-012"})]])
+        run = await self.run_agent(llm, "A")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "lauf.json"
+            path.write_text(json.dumps(run), encoding="utf-8")
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                await asyncio.to_thread(agent.replay, path, "http://shop", True)
+        text = output.getvalue()
+        order = ["Modell liest den Auftrag", "ERKANNTE VORGABEN", "Modell wählt die MCP-Aufrufe",
+                 "[Modell  ] get_offers", "Kein Gesamtpreis geliefert", "Programm prüft, ob alle nötigen Daten",
+                 "[Programm]", "Modell formuliert die Begründung", "ERGEBNIS: EMPFEHLUNG"]
+        positions = [text.index(part) for part in order]
+        self.assertEqual(positions, sorted(positions))
 
 
 if __name__ == "__main__":

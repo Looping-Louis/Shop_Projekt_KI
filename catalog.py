@@ -1,8 +1,20 @@
-"""Gemeinsamer Katalogzugriff für Website und MCP-Server.
+"""Liest den Produktkatalog für die Website (app.py) und den MCP-Server (mcp_server.py).
 
-Der Live-Katalog liegt in MongoDB Atlas. Das Dokument enthält die Liste "products".
-Jedes Produkt enthält seine Angebote in "offers". Lokale Tests und Demos können
-mit CATALOG_SOURCE=json denselben Aufbau aus einer Datei laden.
+Website und MCP-Server sind getrennte Prozesse, lokal wie auf Render. Jeder importiert dieses
+Modul selbst und ruft load_catalog() bei jeder Anfrage neu auf. Die Daten werden nicht
+zwischengespeichert, nur die MongoDB-Verbindung wird wiederverwendet. Gemeinsam sind also der
+Code und die Datenquelle, nicht ein Prozess oder ein Datenstand im Speicher. Beide zeigen
+dieselben Daten, solange sie mit derselben Quelle laufen (siehe catalog_source).
+scripts/demo_check.py prüft das für alle Produkte.
+
+Der Agent (agent.py) nutzt dieses Modul nicht. Er bekommt die Daten nur über die MCP-Tools.
+
+Datenquellen:
+- mongodb (Standard): das Katalogdokument in MongoDB Atlas, Live-Quelle der Dienste auf Render.
+- json: derselbe Aufbau aus einer Datei, Standard tests/fixtures/demo_catalog.json. Dient für
+  Tests ohne Zugangsdaten, die Offline-Demo und Versuchsreihen mit festem Datenstand.
+
+Das Dokument enthält die Liste "products", jedes Produkt seine Angebote in "offers".
 """
 
 import json
@@ -142,10 +154,12 @@ def _get_collection():
 
 
 def catalog_source() -> str:
-    """Gewählte Datenquelle: "mongodb" (Standard, wie bisher) oder "json".
+    """Gewählte Datenquelle aus CATALOG_SOURCE: "mongodb" (Standard) oder "json".
 
-    Website und MCP-Server lesen beide über load_catalog() und damit immer aus
-    derselben Quelle, solange sie mit derselben Umgebung gestartet werden.
+    Jeder Prozess liest seine eigene Umgebung. Website und MCP-Server zeigen nur dann denselben
+    Katalog, wenn beide mit denselben Werten laufen: bei json dieselbe Datei (CATALOG_PATH), bei
+    mongodb dieselbe Datenbank und Collection. Der Agent reicht diese Variablen an den MCP-Server
+    weiter, den er über stdio startet.
     """
     source = os.environ.get("CATALOG_SOURCE", "mongodb").strip().lower()
     if source not in ("mongodb", "json"):

@@ -147,6 +147,9 @@ def register_variant_b(server: MCPServer) -> None:
             "(verglichen wird delivery_days_max)."))] = None,
         in_stock_only: Annotated[bool, Field(description=(
             "true = ausverkaufte Angebote ausblenden."))] = False,
+        min_seller_rating: Annotated[float | None, Field(ge=0, le=5, description=(
+            "Nur Angebote von Händlern mit mindestens dieser Bewertung (0 bis 5), "
+            "z. B. 4.5 für 'mindestens 4,5 Sterne'."))] = None,
     ) -> dict[str, Any]:
         """Liefert alle Händlerangebote zu einem Produkt, sortiert nach Gesamtpreis (günstigstes zuerst).
 
@@ -155,10 +158,12 @@ def register_variant_b(server: MCPServer) -> None:
         Lieferzeit in Werktagen: delivery_days_min bis delivery_days_max.
         seller_rating reicht von 0 bis 5. Angebote mit availability 'out_of_stock' sind ausverkauft
         und können nicht gekauft werden. Eine leere Angebotsliste ist möglich; dann steht der
-        Grund in 'note'.
+        Grund in 'note'. Mit Filtern stehen in offers_total alle Angebote und in offers_returned
+        die gelieferten; Angebote ohne Angabe zum gefilterten Wert fallen heraus.
         """
         return _call(lambda c: mcp_tools.get_offers_rich(
-            c, product_id, max_total_price_eur, max_delivery_days, in_stock_only), _error_text_b)
+            c, product_id, max_total_price_eur, max_delivery_days, in_stock_only, min_seller_rating),
+            _error_text_b)
 
 
 # ---------------------------------------------------------------------------

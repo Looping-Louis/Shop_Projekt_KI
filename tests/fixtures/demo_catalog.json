@@ -30,8 +30,8 @@
       "offers": [
         {
           "id": "PB-001-A1",
-          "seller": "Kabelkiste",
-          "seller_rating": 4.2,
+          "seller": "Radio & TV am Ring",
+          "seller_rating": 3.9,
           "price_cents": 1090,
           "shipping_cents": 490,
           "delivery_workdays": 4,
@@ -43,14 +43,27 @@
         },
         {
           "id": "PB-001-A2",
-          "seller": "Stromregal",
+          "seller": "Leos Elektroladen",
           "seller_rating": 4.8,
           "price_cents": 1390,
           "shipping_cents": 0,
-          "delivery_workdays": 2,
+          "delivery_workdays": 1,
           "attributes": {
             "color": "Blau",
             "extra_usb_c_cable_included": true
+          },
+          "availability": "in_stock"
+        },
+        {
+          "id": "PB-001-A3",
+          "seller": "Technikmarkt West",
+          "seller_rating": 2.3,
+          "price_cents": 1190,
+          "shipping_cents": 0,
+          "delivery_workdays": 5,
+          "attributes": {
+            "color": "Grau",
+            "extra_usb_c_cable_included": false
           },
           "availability": "in_stock"
         }
@@ -73,11 +86,11 @@
       "offers": [
         {
           "id": "PB-002-A1",
-          "seller": "Kabelkiste",
+          "seller": "Elektronikversand Süd",
           "seller_rating": 4.2,
           "price_cents": 1590,
-          "shipping_cents": 690,
-          "delivery_workdays": 5,
+          "shipping_cents": 590,
+          "delivery_workdays": 3,
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": false
@@ -86,11 +99,11 @@
         },
         {
           "id": "PB-002-A2",
-          "seller": "Stromregal",
-          "seller_rating": 4.8,
+          "seller": "Elektro am Markt",
+          "seller_rating": 4.6,
           "price_cents": 1990,
           "shipping_cents": 0,
-          "delivery_workdays": 3,
+          "delivery_workdays": 4,
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": true
@@ -99,8 +112,8 @@
         },
         {
           "id": "PB-002-A3",
-          "seller": "Ladepunkt Direkt",
-          "seller_rating": 4.9,
+          "seller": "Handyservice Bahnhofstraße",
+          "seller_rating": 4.4,
           "price_cents": 2090,
           "shipping_cents": 190,
           "delivery_workdays": 1,
@@ -129,11 +142,11 @@
       "offers": [
         {
           "id": "PB-003-A1",
-          "seller": "Voltversand",
-          "seller_rating": 4.5,
+          "seller": "Elektronikversand Süd",
+          "seller_rating": 4.2,
           "price_cents": 2390,
           "shipping_cents": 290,
-          "delivery_workdays": 3,
+          "delivery_workdays": 2,
           "attributes": {
             "color": "Blau",
             "extra_usb_c_cable_included": false
@@ -142,11 +155,11 @@
         },
         {
           "id": "PB-003-A2",
-          "seller": "Stromregal",
+          "seller": "Leos Elektroladen",
           "seller_rating": 4.8,
           "price_cents": 2690,
           "shipping_cents": 0,
-          "delivery_workdays": 2,
+          "delivery_workdays": 3,
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": false
@@ -155,14 +168,27 @@
         },
         {
           "id": "PB-003-A3",
-          "seller": "Ladepunkt Direkt",
-          "seller_rating": 4.9,
+          "seller": "Radio & TV am Ring",
+          "seller_rating": 3.9,
           "price_cents": 2890,
           "shipping_cents": 0,
           "delivery_workdays": 1,
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": true
+          },
+          "availability": "in_stock"
+        },
+        {
+          "id": "PB-003-A4",
+          "seller": "Technikmarkt West",
+          "seller_rating": 2.3,
+          "price_cents": 2290,
+          "shipping_cents": 0,
+          "delivery_workdays": 6,
+          "attributes": {
+            "color": "Grau",
+            "extra_usb_c_cable_included": false
           },
           "availability": "in_stock"
         }
@@ -185,10 +211,10 @@
       "offers": [
         {
           "id": "PB-004-A1",
-          "seller": "Techniknest",
+          "seller": "Elektro am Markt",
           "seller_rating": 4.6,
           "price_cents": 1690,
-          "shipping_cents": 390,
+          "shipping_cents": 490,
           "delivery_workdays": 3,
           "attributes": {
             "color": "Weiß",
@@ -198,8 +224,8 @@
         },
         {
           "id": "PB-004-A2",
-          "seller": "Voltversand",
-          "seller_rating": 4.5,
+          "seller": "Elektronikversand Süd",
+          "seller_rating": 4.2,
           "price_cents": 1890,
           "shipping_cents": 190,
           "delivery_workdays": 2,
@@ -207,15 +233,15 @@
             "color": "Blau",
             "extra_usb_c_cable_included": true
           },
-          "availability": "in_stock"
+          "availability": "out_of_stock"
         },
         {
           "id": "PB-004-A3",
-          "seller": "Ladepunkt Direkt",
-          "seller_rating": 4.9,
+          "seller": "Handyservice Bahnhofstraße",
+          "seller_rating": 4.4,
           "price_cents": 2290,
           "shipping_cents": 0,
-          "delivery_workdays": 1,
+          "delivery_workdays": 2,
           "attributes": {
             "color": "Weiß",
             "extra_usb_c_cable_included": true
@@ -241,11 +267,11 @@
       "offers": [
         {
           "id": "PB-005-A1",
-          "seller": "Kabelkiste",
-          "seller_rating": 4.2,
-          "price_cents": 2990,
-          "shipping_cents": 490,
-          "delivery_workdays": 4,
+          "seller": "Radio & TV am Ring",
+          "seller_rating": 3.9,
+          "price_cents": 2690,
+          "shipping_cents": 790,
+          "delivery_workdays": 3,
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": false
@@ -254,11 +280,11 @@
         },
         {
           "id": "PB-005-A2",
-          "seller": "Techniknest",
+          "seller": "Elektro am Markt",
           "seller_rating": 4.6,
-          "price_cents": 3290,
+          "price_cents": 3190,
           "shipping_cents": 0,
-          "delivery_workdays": 3,
+          "delivery_workdays": 2,
           "attributes": {
             "color": "Weiß",
             "extra_usb_c_cable_included": true
@@ -267,9 +293,9 @@
         },
         {
           "id": "PB-005-A3",
-          "seller": "Ladepunkt Direkt",
-          "seller_rating": 4.9,
-          "price_cents": 3490,
+          "seller": "Handyservice Bahnhofstraße",
+          "seller_rating": 4.4,
+          "price_cents": 3390,
           "shipping_cents": 190,
           "delivery_workdays": 1,
           "attributes": {
@@ -297,7 +323,7 @@
       "offers": [
         {
           "id": "PB-006-A1",
-          "seller": "Stromregal",
+          "seller": "Leos Elektroladen",
           "seller_rating": 4.8,
           "price_cents": 2390,
           "shipping_cents": 0,
@@ -310,9 +336,9 @@
         },
         {
           "id": "PB-006-A2",
-          "seller": "Voltversand",
-          "seller_rating": 4.5,
-          "price_cents": 2090,
+          "seller": "Radio & TV am Ring",
+          "seller_rating": 3.9,
+          "price_cents": 2190,
           "shipping_cents": 390,
           "delivery_workdays": 4,
           "attributes": {
@@ -323,8 +349,8 @@
         },
         {
           "id": "PB-006-A3",
-          "seller": "Ladepunkt Direkt",
-          "seller_rating": 4.9,
+          "seller": "Handyservice Bahnhofstraße",
+          "seller_rating": 4.4,
           "price_cents": 2690,
           "shipping_cents": 0,
           "delivery_workdays": 1,
@@ -353,8 +379,8 @@
       "offers": [
         {
           "id": "PB-007-A1",
-          "seller": "Kabelkiste",
-          "seller_rating": 4.2,
+          "seller": "Radio & TV am Ring",
+          "seller_rating": 3.9,
           "price_cents": 2490,
           "shipping_cents": 590,
           "delivery_workdays": 5,
@@ -366,7 +392,7 @@
         },
         {
           "id": "PB-007-A2",
-          "seller": "Techniknest",
+          "seller": "Elektro am Markt",
           "seller_rating": 4.6,
           "price_cents": 2890,
           "shipping_cents": 0,
@@ -379,8 +405,8 @@
         },
         {
           "id": "PB-007-A3",
-          "seller": "Voltversand",
-          "seller_rating": 4.5,
+          "seller": "Elektronikversand Süd",
+          "seller_rating": 4.2,
           "price_cents": 2790,
           "shipping_cents": 190,
           "delivery_workdays": 2,
@@ -392,8 +418,8 @@
         },
         {
           "id": "PB-007-A4",
-          "seller": "Ladepunkt Direkt",
-          "seller_rating": 4.9,
+          "seller": "Handyservice Bahnhofstraße",
+          "seller_rating": 4.4,
           "price_cents": 3190,
           "shipping_cents": 0,
           "delivery_workdays": 1,
@@ -422,11 +448,11 @@
       "offers": [
         {
           "id": "PB-008-A1",
-          "seller": "Kabelkiste",
-          "seller_rating": 4.2,
+          "seller": "Radio & TV am Ring",
+          "seller_rating": 3.9,
           "price_cents": 3890,
           "shipping_cents": 690,
-          "delivery_workdays": 5,
+          "delivery_workdays": 4,
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": false
@@ -435,11 +461,11 @@
         },
         {
           "id": "PB-008-A2",
-          "seller": "Stromregal",
+          "seller": "Leos Elektroladen",
           "seller_rating": 4.8,
           "price_cents": 4290,
           "shipping_cents": 0,
-          "delivery_workdays": 3,
+          "delivery_workdays": 2,
           "attributes": {
             "color": "Blau",
             "extra_usb_c_cable_included": false
@@ -448,16 +474,29 @@
         },
         {
           "id": "PB-008-A3",
-          "seller": "Ladepunkt Direkt",
-          "seller_rating": 4.9,
+          "seller": "Handyservice Bahnhofstraße",
+          "seller_rating": 4.4,
           "price_cents": 4590,
           "shipping_cents": 0,
-          "delivery_workdays": 1,
+          "delivery_workdays": 3,
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": true
           },
           "availability": "in_stock"
+        },
+        {
+          "id": "PB-008-A4",
+          "seller": "Elektronikversand Süd",
+          "seller_rating": 4.2,
+          "price_cents": 3990,
+          "shipping_cents": 290,
+          "delivery_workdays": 1,
+          "attributes": {
+            "color": "Schwarz",
+            "extra_usb_c_cable_included": true
+          },
+          "availability": "out_of_stock"
         }
       ]
     },
@@ -478,7 +517,7 @@
       "offers": [
         {
           "id": "PB-009-A1",
-          "seller": "Techniknest",
+          "seller": "Elektro am Markt",
           "seller_rating": 4.6,
           "price_cents": 3790,
           "shipping_cents": 0,
@@ -491,8 +530,8 @@
         },
         {
           "id": "PB-009-A2",
-          "seller": "Voltversand",
-          "seller_rating": 4.5,
+          "seller": "Elektronikversand Süd",
+          "seller_rating": 4.2,
           "price_cents": 3690,
           "shipping_cents": 290,
           "delivery_workdays": 2,
@@ -504,14 +543,27 @@
         },
         {
           "id": "PB-009-A3",
-          "seller": "Ladepunkt Direkt",
-          "seller_rating": 4.9,
+          "seller": "Handyservice Bahnhofstraße",
+          "seller_rating": 4.4,
           "price_cents": 4190,
           "shipping_cents": 0,
-          "delivery_workdays": 1,
+          "delivery_workdays": 2,
           "attributes": {
             "color": "Silber",
             "extra_usb_c_cable_included": true
+          },
+          "availability": "in_stock"
+        },
+        {
+          "id": "PB-009-A4",
+          "seller": "Technikmarkt West",
+          "seller_rating": 2.3,
+          "price_cents": 3490,
+          "shipping_cents": 0,
+          "delivery_workdays": 5,
+          "attributes": {
+            "color": "Grau",
+            "extra_usb_c_cable_included": false
           },
           "availability": "in_stock"
         }
@@ -534,8 +586,8 @@
       "offers": [
         {
           "id": "PB-010-A1",
-          "seller": "Kabelkiste",
-          "seller_rating": 4.2,
+          "seller": "Radio & TV am Ring",
+          "seller_rating": 3.9,
           "price_cents": 5490,
           "shipping_cents": 590,
           "delivery_workdays": 5,
@@ -547,7 +599,7 @@
         },
         {
           "id": "PB-010-A2",
-          "seller": "Stromregal",
+          "seller": "Leos Elektroladen",
           "seller_rating": 4.8,
           "price_cents": 5890,
           "shipping_cents": 0,
@@ -560,9 +612,9 @@
         },
         {
           "id": "PB-010-A3",
-          "seller": "Ladepunkt Direkt",
-          "seller_rating": 4.9,
-          "price_cents": 6290,
+          "seller": "Elektro am Markt",
+          "seller_rating": 4.6,
+          "price_cents": 6190,
           "shipping_cents": 0,
           "delivery_workdays": 1,
           "attributes": {
@@ -590,8 +642,8 @@
       "offers": [
         {
           "id": "PB-011-A1",
-          "seller": "Voltversand",
-          "seller_rating": 4.5,
+          "seller": "Elektronikversand Süd",
+          "seller_rating": 4.2,
           "price_cents": 7490,
           "shipping_cents": 290,
           "delivery_workdays": 4,
@@ -603,7 +655,7 @@
         },
         {
           "id": "PB-011-A2",
-          "seller": "Stromregal",
+          "seller": "Leos Elektroladen",
           "seller_rating": 4.8,
           "price_cents": 7890,
           "shipping_cents": 0,
@@ -616,13 +668,26 @@
         },
         {
           "id": "PB-011-A3",
-          "seller": "Ladepunkt Direkt",
-          "seller_rating": 4.9,
+          "seller": "Handyservice Bahnhofstraße",
+          "seller_rating": 4.4,
           "price_cents": 8390,
           "shipping_cents": 0,
-          "delivery_workdays": 1,
+          "delivery_workdays": 2,
           "attributes": {
             "color": "Schwarz",
+            "extra_usb_c_cable_included": true
+          },
+          "availability": "in_stock"
+        },
+        {
+          "id": "PB-011-A4",
+          "seller": "Technikmarkt West",
+          "seller_rating": 2.3,
+          "price_cents": 6990,
+          "shipping_cents": 490,
+          "delivery_workdays": 6,
+          "attributes": {
+            "color": "Grau",
             "extra_usb_c_cable_included": true
           },
           "availability": "in_stock"
@@ -646,11 +711,11 @@
       "offers": [
         {
           "id": "PB-012-A1",
-          "seller": "Techniknest",
-          "seller_rating": 4.6,
-          "price_cents": 2890,
+          "seller": "Technikmarkt West",
+          "seller_rating": 2.3,
+          "price_cents": 2490,
           "shipping_cents": 0,
-          "delivery_workdays": 4,
+          "delivery_workdays": 3,
           "attributes": {
             "color": "Blau",
             "extra_usb_c_cable_included": false
@@ -659,11 +724,11 @@
         },
         {
           "id": "PB-012-A2",
-          "seller": "Voltversand",
-          "seller_rating": 4.5,
+          "seller": "Elektronikversand Süd",
+          "seller_rating": 4.2,
           "price_cents": 2690,
-          "shipping_cents": 290,
-          "delivery_workdays": 2,
+          "shipping_cents": 190,
+          "delivery_workdays": 1,
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": false
@@ -672,14 +737,27 @@
         },
         {
           "id": "PB-012-A3",
-          "seller": "Ladepunkt Direkt",
-          "seller_rating": 4.9,
-          "price_cents": 3290,
+          "seller": "Elektro am Markt",
+          "seller_rating": 4.6,
+          "price_cents": 2890,
           "shipping_cents": 0,
-          "delivery_workdays": 1,
+          "delivery_workdays": 3,
           "attributes": {
             "color": "Schwarz",
             "extra_usb_c_cable_included": true
+          },
+          "availability": "in_stock"
+        },
+        {
+          "id": "PB-012-A4",
+          "seller": "Handyservice Bahnhofstraße",
+          "seller_rating": 4.4,
+          "price_cents": 3090,
+          "shipping_cents": 0,
+          "delivery_workdays": 2,
+          "attributes": {
+            "color": "Weiß",
+            "extra_usb_c_cable_included": false
           },
           "availability": "in_stock"
         }

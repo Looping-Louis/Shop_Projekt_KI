@@ -1,7 +1,8 @@
 """Fachlogik der MCP-Tools, unabhängig vom MCP-SDK.
 
 Aufteilung (Begründung in docs/lernweg.md):
-- catalog.py      liest die Daten (gemeinsam mit der Website, eine Quelle).
+- catalog.py      liest die Daten. Die Website nutzt dasselbe Modul in ihrem eigenen Prozess
+                  und liest damit dieselbe Quelle.
 - mcp_tools.py    (diese Datei) macht daraus strukturierte, JSON-taugliche Antworten.
                   Hier und nicht in den Rohdaten wird z. B. der Gesamtpreis berechnet.
 - mcp_server.py   legt fest, WELCHE Funktionen mit WELCHEN Beschreibungen und Parametern
@@ -149,6 +150,7 @@ def get_offers_rich(
     max_total_price_eur: float | None = None,
     max_delivery_days: int | None = None,
     in_stock_only: bool = False,
+    min_seller_rating: float | None = None,
 ) -> dict:
     """Angebote mit Gesamtpreis inkl. Versand, nach Gesamtpreis sortiert, optional gefiltert."""
     if max_total_price_eur is not None and max_total_price_eur <= 0:
@@ -157,6 +159,9 @@ def get_offers_rich(
     if max_delivery_days is not None and max_delivery_days < 0:
         raise ShopToolError("invalid_argument", parameter="max_delivery_days",
                             reason="darf nicht negativ sein")
+    if min_seller_rating is not None and not 0 <= min_seller_rating <= 5:
+        raise ShopToolError("invalid_argument", parameter="min_seller_rating",
+                            reason="muss zwischen 0 und 5 liegen")
 
     product = _get_product(catalog, product_id)
     all_offers = catalog.offers_for(product.id)  # bereits nach Gesamtpreis sortiert
@@ -173,6 +178,10 @@ def get_offers_rich(
             offer.delivery_days is None or offer.delivery_days[1] > max_delivery_days
         ):
             return False
+        if min_seller_rating is not None and (
+            offer.merchant_rating is None or offer.merchant_rating < min_seller_rating
+        ):
+            return False
         return True
 
     selected = [offer for offer in all_offers if matches(offer)]
@@ -184,6 +193,7 @@ def get_offers_rich(
             "max_total_price_eur": max_total_price_eur,
             "max_delivery_days": max_delivery_days,
             "in_stock_only": in_stock_only,
+            "min_seller_rating": min_seller_rating,
         },
         "offers_total": len(all_offers),
         "offers_returned": len(selected),

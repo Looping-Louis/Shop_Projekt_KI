@@ -21,14 +21,14 @@ Der lokale Shop und die Produktlinks des lokal gestarteten Agenten verwenden Por
 
 ## Datenquelle
 
-Website und MCP-Server lesen beide über `load_catalog()` aus [catalog.py](catalog.py), also immer über dieselbe Datenschicht. Woher gelesen wird, legt `CATALOG_SOURCE` fest:
+Website und MCP-Server sind getrennte Prozesse, lokal wie auf Render. Beide importieren [catalog.py](catalog.py) und lesen bei jeder Anfrage über `load_catalog()` neu, ohne Zwischenspeicher. Gemeinsam sind der Code und die Datenquelle. Der Agent nutzt `catalog.py` nicht, er bekommt alle Daten über die MCP-Tools. Woher gelesen wird, legt `CATALOG_SOURCE` fest:
 
 | `CATALOG_SOURCE` | Quelle | Weitere Variablen |
 |---|---|---|
 | `mongodb` (Standard, so läuft Render) | MongoDB Atlas | `MONGODB_URI`, optional `MONGODB_DATABASE`, `MONGODB_COLLECTION` |
 | `json` (Tests und lokale Demo) | [Synthetischer Demokatalog](tests/fixtures/demo_catalog.json) | optional `CATALOG_PATH` |
 
-Website und MCP-Server müssen mit derselben Einstellung laufen, sonst sehen sie unterschiedliche Daten. Eine Vorlage steht in [.env.example](.env.example). Zugangsdaten gehören nie ins Repo: `.env` steht in `.gitignore`, und die Anwendungen lesen `.env` nicht selbst ein.
+Website und MCP-Server müssen mit derselben Einstellung laufen, sonst sehen sie unterschiedliche Daten. [scripts/demo_check.py](scripts/demo_check.py) vergleicht beide für alle Produkte, lokal und mit `MCP_URL`/`SHOP_URL` auch auf Render. Eine Vorlage steht in [.env.example](.env.example). Zugangsdaten gehören nie ins Repo: `.env` steht in `.gitignore`, und die Anwendungen lesen `.env` nicht selbst ein.
 
 ## Katalogformat
 
@@ -41,7 +41,27 @@ Für Änderungen am Live-Katalog bearbeitet ihr das Katalogdokument in MongoDB A
 - `availability` ist `in_stock` (lieferbar) oder `out_of_stock` (ausverkauft). Fehlt die Angabe, gilt eine vorhandene Lieferzeit als Hinweis auf Lieferbarkeit.
 - Einen Gesamtpreis bitte **nicht** eintragen. Er wird aus Preis und Versand berechnet (siehe [docs/lernweg.md](docs/lernweg.md)).
 
-Die mitgelieferten Daten sind synthetisch. Welche Stolperstellen für den Agenten-Testsatz sie schon enthalten, steht in [docs/fallstricke.md](docs/fallstricke.md).
+Die mitgelieferten Daten sind synthetisch, auch die Händlernamen sind erfunden. Welche Stolperstellen für den Agenten-Testsatz sie schon enthalten, steht in [docs/fallstricke.md](docs/fallstricke.md).
+
+### Demokatalog nach Atlas übernehmen
+
+[tests/fixtures/demo_catalog.json](tests/fixtures/demo_catalog.json) ist die geprüfte Vorlage für das Atlas-Dokument (Stand 16.12.2026: 12 Produkte, 42 Angebote, fiktive Händler). Ersetzt den Inhalt des vorhandenen Dokuments und behaltet seine `_id`, legt also kein zweites Dokument an: `catalog.py` liest das erste Dokument mit `products`. In mongosh im Projektverzeichnis:
+
+```js
+use Nanopoulus_Projekt
+db.Thema1.countDocuments({products: {$exists: true}})        // muss 1 sein
+db.Thema1.replaceOne({products: {$exists: true}},
+                     JSON.parse(fs.readFileSync("tests/fixtures/demo_catalog.json", "utf8")))
+```
+
+`replaceOne` behält die `_id` des gefundenen Dokuments. Im Atlas Data Explorer geht dasselbe über „Edit Document“: alles außer `_id` durch den Dateiinhalt ersetzen. Danach prüft der Kurzcheck Render gegen Render, nur lesend:
+
+```sh
+MCP_URL=https://projekt-nano-powerbank-mcp.onrender.com/mcp SHOP_URL=https://shop-projekt-ki.onrender.com \
+  .venv/bin/python scripts/demo_check.py --no-model
+```
+
+Er muss 12 Produkte und 42 Angebote melden. Den Bewertungsfilter von Variante B (`min_seller_rating`) hat der Render-MCP erst nach dem Push des Codes.
 
 Das folgende Beispiel zeigt ein Produkt mit zwei Angeboten.
 
@@ -82,9 +102,9 @@ Das folgende Beispiel zeigt ein Produkt mit zwei Angeboten.
 
 Andere Formate liest `catalog.py` nicht. Das frühere Format mit einer separaten `offers`-Liste nutzten nur noch Tests und wurde am 15.12.2026 entfernt.
 
-## Gemeinsamer Katalogzugriff
+## Katalogmodul
 
-`catalog.py` ist von Flask unabhängig und wird von Website und MCP-Server gemeinsam genutzt. `catalog.products` enthält die Produkte nach ID. `catalog.offers_for(product_id)` liefert die Angebote nach Gesamtpreis aufsteigend. Angebote mit unbekanntem Gesamtpreis folgen am Ende. `offer.total_cents` und `catalog.cheapest_total_cents(product_id)` (nur lieferbare Angebote) geben den jeweiligen Centbetrag oder `None` zurück. `offer.delivery_days` ist die Lieferzeit als (min, max) Werktage, `offer.in_stock` ist `True`, `False` oder `None`.
+`catalog.py` ist von Flask unabhängig. Website und MCP-Server importieren es jeweils in ihrem eigenen Prozess. `catalog.products` enthält die Produkte nach ID. `catalog.offers_for(product_id)` liefert die Angebote nach Gesamtpreis aufsteigend. Angebote mit unbekanntem Gesamtpreis folgen am Ende. `offer.total_cents` und `catalog.cheapest_total_cents(product_id)` (nur lieferbare Angebote) geben den jeweiligen Centbetrag oder `None` zurück. `offer.delivery_days` ist die Lieferzeit als (min, max) Werktage, `offer.in_stock` ist `True`, `False` oder `None`.
 
 ## MCP-Server
 
@@ -119,7 +139,7 @@ Einbinden in einen MCP-Client (übliches `mcpServers`-Format, Pfade anpassen):
 `--variant A|B` oder die Umgebungsvariable `MCP_VARIANT` (das CLI-Argument hat Vorrang, Standard ist `B`).
 
 - **A „minimal“**: knappe Beschreibungen, Artikelpreis und Versand getrennt, kein Gesamtpreis, Angebote nach ID sortiert, keine Filter, knappe Fehlermeldungen.
-- **B „reichhaltig“**: ausführliche Beschreibungen (inkl. Hinweis auf Versandkosten), `total_price_eur`, Angebote nach Gesamtpreis sortiert, Filter, Fehlermeldungen mit Lösungshinweis.
+- **B „reichhaltig“**: ausführliche Beschreibungen (inkl. Hinweis auf Versandkosten), `total_price_eur`, Angebote nach Gesamtpreis sortiert, Filter für Gesamtpreis, Lieferzeit, Verfügbarkeit und Händlerbewertung, Fehlermeldungen mit Lösungshinweis.
 
 Die genaue Gegenüberstellung mit Hypothesen steht in [docs/mcp_varianten.md](docs/mcp_varianten.md).
 
@@ -129,7 +149,7 @@ Die genaue Gegenüberstellung mit Hypothesen steht in [docs/mcp_varianten.md](do
 |---|---|---|
 | `search_products` | `query` (leer = alle), `max_results` (1–50, Standard 10) | Kurzinfo je Treffer: `product_id`, `name`, `brand`, `description` (ohne Angebote) |
 | `get_product_details` | `product_id` | Beschreibung, Kategorie, Merkmale (`attributes`, Einheit im Namen, z. B. `capacity_mah`) |
-| `get_offers` | `product_id`; nur B zusätzlich: `max_total_price_eur`, `max_delivery_days`, `in_stock_only` | Alle Angebote: `offer_id`, `seller`, `price_eur`, `shipping_eur`, `delivery_days_min`/`_max` (Werktage), `seller_rating` (0–5), `availability`, `attributes`. A nach `offer_id` sortiert. B zusätzlich: `total_price_eur`, nach Gesamtpreis sortiert, `offers_total`/`offers_returned`, ggf. `note` |
+| `get_offers` | `product_id`; nur B zusätzlich: `max_total_price_eur`, `max_delivery_days`, `in_stock_only`, `min_seller_rating` (0–5) | Alle Angebote: `offer_id`, `seller`, `price_eur`, `shipping_eur`, `delivery_days_min`/`_max` (Werktage), `seller_rating` (0–5), `availability`, `attributes`. A nach `offer_id` sortiert. B zusätzlich: `total_price_eur`, nach Gesamtpreis sortiert, `offers_total`/`offers_returned`, ggf. `note` |
 
 Alle Tools geben JSON zurück (`structured_content` und denselben Inhalt als Text). Bei unbekannter ID oder ungültigem Parameter kommt ein Tool-Ergebnis mit `is_error: true` und einer lesbaren Meldung zurück, kein Stacktrace.
 
@@ -188,7 +208,9 @@ export CATALOG_SOURCE=json
 .venv/bin/python scripts/demo_check.py                     # ist alles bereit?
 .venv/bin/python agent.py "Nuvora Slim 10, höchstens 27 Euro, in 4 Werktagen, der Preis ist am wichtigsten"
 .venv/bin/python agent.py                                  # Dialog
+.venv/bin/python agent.py --show-offers "..."              # zeigt zusätzlich, welche Angebote jedes get_offers lieferte
 .venv/bin/python agent.py --orders demo/auftraege.json --repeat 3   # Testreihe mit Protokollen in laeufe/
+.venv/bin/python agent.py --orders demo/auftraege.json --runs-dir laeufe/probe   # eigener Ordner je Versuchsreihe
 .venv/bin/python scripts/auswertung.py                     # Protokolle als Tabellen (Läufe, richtig, Fehler, Dauer)
 ```
 
@@ -196,6 +218,7 @@ Den MCP-Server startet der Agent selbst. Mit `--variant A|B` wählt man die Schn
 
 - [docs/demo.md](docs/demo.md): Startfolge und Ablauf der Vorführung
 - [docs/agent.md](docs/agent.md): Aufbau, Regeln, Laufprotokoll, Testergebnisse und Grenzen
+- [docs/versuchsplan.md](docs/versuchsplan.md): Versuchsreihen für den Bericht, mit Befehlen, Laufzahlen und Dauer
 
 ## Tests
 
@@ -215,6 +238,7 @@ Die Tests setzen ihre Datenquelle selbst und laufen deshalb unabhängig davon, o
 - [docs/projektstand.md](docs/projektstand.md): Anforderungen je Rolle, was erfüllt ist und was fehlt
 - [docs/agent.md](docs/agent.md): KI-Einkaufsagent
 - [docs/demo.md](docs/demo.md): Vorführung
+- [docs/versuchsplan.md](docs/versuchsplan.md): Versuchsreihen nach der Antwort von Prof. Nanopoulos
 - [docs/mcp_varianten.md](docs/mcp_varianten.md): Unterschiede A/B und Hypothesen
 - [docs/fallstricke.md](docs/fallstricke.md): Stolperstellen, die schon in den Katalogdaten stecken
 - [docs/lernweg.md](docs/lernweg.md): Entscheidungen, Alternativen, Versionen, Überraschungen

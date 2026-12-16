@@ -18,7 +18,9 @@ Der Agent nimmt einen Kaufauftrag in natürlicher Sprache entgegen, fragt den Sh
 | [agent_policy.py](../agent_policy.py) | Vorgaben, Prüfung, Rangfolge. Ohne Modell und MCP testbar |
 | [agent_llm.py](../agent_llm.py) | Anbindung des Sprachmodells |
 
-**Shopdaten kommen nur über MCP.** Der Agent importiert nichts aus `catalog.py`, `mcp_tools.py`, `mcp_server.py` oder `app.py`, ein Test sichert das ab.
+**Shopdaten kommen nur über MCP.** Der Agent importiert nichts aus `catalog.py`, `mcp_tools.py`, `mcp_server.py` oder `app.py`, ein Test sichert das ab. Wie Website, MCP-Server und Agent an ihre Daten kommen, steht in [projektstand.md](projektstand.md#datenwege-und-katalogzugriff).
+
+**Was die Ausgabe zeigt.** Erst die erkannten Vorgaben (Muss, Vorlieben). Dann jeden MCP-Aufruf mit Argumenten, Ergebnis und Aufrufer (Modell oder Programm). Zwischen den Aufrufen steht, welcher Schritt gerade läuft und seit wie vielen Sekunden, zum Beispiel „( 25 s) Modell formuliert die Begründung …“. Am Ende kommen Ergebnis, Begründung, Rangliste und ausgeschlossene Angebote mit Grund. Mit `--show-offers` steht unter jedem `get_offers` eine Tabelle der gelieferten Angebote. Daran sieht man den Unterschied zwischen A und B direkt am Aufruf: Gesamtpreis, Sortierung, Filter.
 
 ## Entscheidungen
 
@@ -57,23 +59,27 @@ Diese Regeln muss die Sollrechnung der Versuche teilen, sonst weichen Soll und A
 
 ## Testreihen (für Person 5)
 
+Welche Reihen der Bericht braucht und mit welchen Befehlen, steht in [versuchsplan.md](versuchsplan.md).
+
 ```sh
 export CATALOG_SOURCE=json
-.venv/bin/python agent.py --orders auftraege.json --repeat 3 --variant A --mode code --model qwen3.5:9b
+.venv/bin/python agent.py --orders testsatz.json --repeat 3 --variant A --mode code --model qwen3.5:9b --runs-dir laeufe/probe
 ```
 
-Die Datei ist eine JSON-Liste. `expected_offer_id` ist optional, `null` steht für „kein passendes Angebot“. Das Soll geht nie an den Agenten.
+Die Datei ist eine JSON-Liste. `expected_offer_id` ist optional, `null` steht für „kein passendes Angebot“. `art` (eindeutig, Zielkonflikt, Fallstrick, unerfüllbar) ist optional und ergibt in der Auswertung eine Tabelle je Auftragsart. Das Soll geht nie an den Agenten.
 
 ```json
-[{"id": "preis", "order": "Ich möchte …", "expected_offer_id": "PB-006-A1"}]
+[{"id": "preis", "art": "Zielkonflikt", "order": "Ich möchte …", "expected_offer_id": "PB-006-A1"}]
 ```
 
-Jeder Lauf ergibt eine Datei in `laeufe/` (steht in `.gitignore`):
+Jeder Lauf ergibt eine Datei in `laeufe/` oder im Ordner von `--runs-dir` (`laeufe/` steht in `.gitignore`):
 
 | Feld | Inhalt |
 |---|---|
 | `order_id`, `order`, `started_at` | Auftrag und Zeitpunkt |
 | `settings`, `versions` | Variante, Modus, Modell, Temperatur, Seed, Versionen. Kein Schlüssel |
+| `settings.data` | seit 16.12.2026: MCP-Ziel (`stdio` oder URL), `catalog_source`, `catalog_path`. Nie die `MONGODB_URI` |
+| `stages` | seit 16.12.2026: Schritte mit Startzeit in Sekunden, z. B. wann das Modell mit der Begründung begann |
 | `policy_raw`, `policy` | Vorgaben wie vom Modell geliefert und nach der Prüfung |
 | `tool_calls` | alle MCP-Aufrufe mit Argumenten, Antwort, Dauer und `caller` (`model` oder `code`) |
 | `evaluation` | Modus `code`: Rangfolge mit Punkten, ausgeschlossene Angebote mit Gründen |
@@ -88,13 +94,12 @@ Das Soll schreibt der Agent erst **nach** dem Lauf als `expected_offer_id` ins P
 
 ```sh
 .venv/bin/python scripts/auswertung.py                          # alle Protokolle in laeufe/
-.venv/bin/python scripts/auswertung.py laeufe/20261215-*.json   # nur eine Auswahl
-.venv/bin/python scripts/auswertung.py --orders demo/auftraege.json   # Soll für Läufe vor dem 15.12.2026
+.venv/bin/python scripts/auswertung.py laeufe/probe/*.json --orders testsatz.json   # eine Reihe
 ```
 
-Es gibt zwei Markdown-Tabellen aus: je Modell, Variante und Modus sowie je Auftrag. Die Spalten sind Läufe, richtig, technische Fehler, mittlere Dauer, MCP-Aufrufe durch Modell und Programm und wie oft der Begründungstext vom Programm kam. Welche Läufe zusammengehören (gleicher Code, gleicher Katalog), entscheidet die Auswahl der Dateien. Läufe vor einer Katalog- oder Codeänderung gehören nicht in dieselbe Tabelle.
+Es gibt Markdown-Tabellen aus: je Modell, Temperatur, Datenquelle, Variante und Modus, je Auftragsart (wenn die Auftragsdatei `art` hat) und je Auftrag. Die Spalten sind Läufe, richtig, technische Fehler, mittlere Dauer, MCP-Aufrufe durch Modell und Programm und wie oft der Begründungstext vom Programm kam. Je Auftrag zeigt „Ergebnisse“, wie oft welches Ergebnis kam, etwa `PB-006-A1 ×3`. Welche Läufe zusammengehören (gleicher Code, gleicher Katalog), entscheidet die Auswahl der Dateien. Läufe vor einer Katalog- oder Codeänderung gehören nicht in dieselbe Tabelle. Läufe vor dem 16.12.2026 stehen unter „Daten: nicht protokolliert“.
 
-Die fünf Aufträge in [demo/auftraege.json](../demo/auftraege.json) wurden zum Entwickeln der Prompts benutzt. Sie ersetzen den unabhängigen Testsatz nicht.
+Die sechs Aufträge in [demo/auftraege.json](../demo/auftraege.json) wurden zum Entwickeln der Prompts und für die Vorführung benutzt. Sie ersetzen den unabhängigen Testsatz nicht.
 
 ## Konfiguration
 
@@ -123,9 +128,11 @@ Die fünf Demo-Aufträge brauchten zusammen 47.679 Token Eingabe und 1.498 Token
 
 ## Ergebnisse
 
-Gemessen am 12. und 13.12.2026 mit den fünf Demo-Aufträgen. Der Agent nutzte echte Aufrufe des Sprachmodells und einen lokalen MCP-Server über stdio mit synthetischen Demodaten. Das Soll wurde vorher unabhängig vom Agenten berechnet und nicht angepasst. [Demo-Aufträge](../demo/auftraege.json)
+**Vorstudie, Stand 12. und 13.12.2026, alter Katalog mit alten Händlernamen** (z. B. „Stromregal“, „Kabelkiste“). Seit dem 16.12. hat der Katalog neue, erfundene Händler und neue Werte ([fallstricke.md](fallstricke.md)). Die Zahlen unten belegen deshalb nur Tendenzen. Die eigentlichen Reihen stehen in [versuchsplan.md](versuchsplan.md).
 
-Der lokale Demokatalog hatte zum Messzeitpunkt 13 Produkte und 38 Angebote. Seit dem 14.12.2026 sind es wieder 12 Produkte und 36 Angebote. Für alle fünf Aufträge ergibt der heutige Stand dasselbe Soll (am 15.12.2026 nachgerechnet). Die Zahlen unten gelten für den Stand vom 13.12. Die OpenAI-Protokolle zu diesem Stand liegen lokal in `laeufe/` und dokumentieren Variante B im Modus `code`. [Aktueller Demokatalog](../tests/fixtures/demo_catalog.json)
+Gemessen am 12. und 13.12.2026 mit den fünf damaligen Demo-Aufträgen. Der Agent nutzte echte Aufrufe des Sprachmodells und einen lokalen MCP-Server über stdio mit synthetischen Demodaten. Das Soll wurde vorher unabhängig vom Agenten berechnet und nicht angepasst. [Demo-Aufträge](../demo/auftraege.json)
+
+Der lokale Demokatalog hatte zum Messzeitpunkt 13 Produkte und 38 Angebote, vom 14. bis 15.12. dann 12 Produkte und 36 Angebote, seit dem 16.12. 12 Produkte und 42 Angebote. Die Soll-Angebote der fünf damaligen Aufträge sind auch im neuen Katalog dieselben, am 16.12. unabhängig nachgerechnet. Preise und Händler in den Tabellen unten gelten für den Stand vom 13.12. Die OpenAI-Protokolle zu diesem Stand liegen lokal in `laeufe/` und dokumentieren Variante B im Modus `code`. [Aktueller Demokatalog](../tests/fixtures/demo_catalog.json)
 
 **Umgebung:** Apple M4, 24 GB, macOS 27. Python 3.12.16, mcp 2.3.0, openai 3.68.0, Ollama 0.40.21, Kontext 16.384 Token, Temperatur 0, Seed 7, Denkmodus aus.
 
@@ -173,6 +180,7 @@ Das richtige Ergebnis ist also eine Leistung von Modell und Programm zusammen. F
 | Auswahl | Qwen wählte (A, „freie_suche“, Modus `model`) 41,90 € statt 39,80 € und begründete das mit der schnelleren Lieferung | verlangt war „möglichst günstig“ |
 | Verstehen | Qwen setzte am 15.12. beim Auftrag „preis“ einen Aufpreis von 1 € pro eingespartem Werktag, der im Auftrag nicht vorkommt. Der Agent antwortete mit einer Rückfrage statt mit PB-006-A1 | Wert wird jetzt mit Hinweis verworfen. Eine Rückfrage kommt nur noch, wenn der Auftrag von früherer oder schnellerer Lieferung spricht |
 | Begründung | Qwen schrieb „das günstigste … 24,80 €“, „drei Werktage länger“ (richtig: zwei) und „die einzige Variante“ (richtig: eine von drei) | Prüfung und zweiter Versuch ergänzt |
+| Auswahl | Qwen wählte am 16.12. (neuer Katalog, B, „preis“, Modus `model+code`) PB-006-A3 für 26,90 € mit „der niedrigste Preis unter den schnellsten Lieferzeiten“, obwohl es selbst „Gesamtpreis (hoch)“ erkannt hatte. Richtig: PB-006-A1 für 23,90 € | `model+code` lässt das durch, weil alle harten Vorgaben erfüllt sind. Die Ausgabe sagt seitdem, was das Programm geprüft hat und was nicht. Aufzeichnung: [preis_model+code.json](../demo/aufzeichnungen/preis_model+code.json) |
 
 Im Modus `model+code` kam Llama beim unerfüllbaren Auftrag nur zufällig zum richtigen Ergebnis: Die erste Wahl war ein erfundenes Angebot, die zweite „kein passendes Angebot“.
 
@@ -196,6 +204,11 @@ Ein Zwischenspeicher im MCP-Server oder ein schnellerer Katalogzugriff brächte 
 | Prüfung | Ergebnis |
 |---|---|
 | Automatische Tests am 15.12.2026: 90, davon 48 für den Agenten (simuliertes Modell, echter MCP-Server in A und B) | alle bestanden, mit und ohne `CATALOG_SOURCE=json` |
+| Automatische Tests am 16.12.2026 nach Katalogwechsel und Erweiterungen: 101, davon 56 für den Agenten, 37 für den MCP-Server | alle bestanden, mit und ohne `CATALOG_SOURCE=json` |
+| Live am 16.12.2026, neuer Katalog, Qwen, Ollama 0.40.22, `--runs-dir laeufe/demo-1612`: alle sechs Demo-Aufträge mit B, Fall „bewertung“ insgesamt viermal mit B und viermal mit A, Gegenlauf ohne Mindestbewertung, je ein Lauf `model+code` („preis“) und `model` („versandkosten“) | Modus `code`: alle 14 Läufe im Soll, B 15 bis 74 s, A 33 bis 34 s (ein weiterer A-Lauf war durch den Ruhezustand gestört). Qwen nutzte in B bei „bewertung“ jedes Mal den Filter `min_seller_rating`. `model`: im Soll, 90 s. `model+code`: Abweichung, siehe [Wo Fehler entstanden](#wo-fehler-entstanden) |
+| Kurzcheck am 16.12.2026 lokal und gegen Render | lokal 12 Produkte und 42 Angebote, Shop und MCP gleich. Eine absichtlich veränderte Katalogkopie wurde erkannt. Render-Shop gegen Render-MCP vor dem Upload: 12 Produkte und 36 Angebote gleich (alter Atlas-Stand) |
+| Render nach dem Atlas-Upload am 16.12.2026, nur lesend | Kurzcheck: Render-Shop und Render-MCP gleich, 12 Produkte und 42 Angebote. Render-MCP gegen die lokale Datei: alle Angebote und Produktdetails Feld für Feld gleich. `min_seller_rating` fehlt auf Render noch, der Code ist nicht gepusht |
+| Sieben Aufzeichnungen vom 16.12. abgespielt, Shop-Links per HTTP gegen die Shop-Seite geprüft | Zeile vorhanden, Händler, Preis, Versand und Gesamtpreis gleich |
 | HTTP-Verbindung (`--mcp-url`), je ein Auftrag mit A und B | richtiges Ergebnis |
 | Live-Vorführung am 15.12.2026 mit dem Stand nach der Gesamtprüfung: Kurzcheck, Demo 1 bis 3 mit A und B über stdio, „lieferzeit“ über HTTP (Variante B), drei Aufzeichnungen, Shop-Seite PB-006. Qwen, Ollama 0.40.22 | alle Ergebnisse wie im Soll, nach der Korrektur des Aufpreises (siehe [Wo Fehler entstanden](#wo-fehler-entstanden)). Dauer B 44 bis 54 s, A 44 bis 73 s |
 | Dialog mit zwei Aufträgen nacheinander | beide bearbeitet, sauber beendet |
@@ -206,7 +219,9 @@ Ein Zwischenspeicher im MCP-Server oder ein schnellerer Katalogzugriff brächte 
 
 **Atlas enthielt bei der Prüfung einen älteren Katalog.** Umfang und Abweichungen passen zur ersten Fassung des Demokatalogs (Commit c78a77b). Dort fehlt bei allen 36 Angeboten die Verfügbarkeitsangabe. Mit dem damaligen Code hätte der Agent bei allen fünf Demo-Aufträgen kein passendes Angebot gefunden. Das wurde mit der alten Datei nachgerechnet. Die Produktsuche allein zeigte die Abweichung nicht, denn ihre 10 Treffer waren in beiden Fassungen gleich.
 
-**Seit dem 14.12.2026 passt der Stand rechnerisch.** Seitdem gilt ein Angebot ohne Verfügbarkeitsangabe als lieferbar, wenn seine Lieferzeit bekannt ist. Mit dieser Regel ergibt die alte Fassung c78a77b über `catalog.py` genau denselben Katalog wie die aktuelle Demodatei. Die Nachrechnung vom 15.12.2026 verwendete die beiden lokalen Fassungen. Der direkte Lesevergleich gegen Atlas steht noch aus. [Aktueller Demokatalog](../tests/fixtures/demo_catalog.json)
+**Lesevergleich und Upload am 16.12.2026.** Vor dem Upload enthielt Atlas noch den alten Stand mit 36 Angeboten, ohne `availability` und mit drei echten Firmennamen. Das Team hat das Dokument danach durch die neue Demodatei ersetzt ([README](../README.md#demokatalog-nach-atlas-übernehmen)). Seitdem liefern Render-MCP und lokale Datei dieselben Daten.
+
+**Vom 14. bis 15.12.2026 passte der Stand rechnerisch.** Seitdem gilt ein Angebot ohne Verfügbarkeitsangabe als lieferbar, wenn seine Lieferzeit bekannt ist. Mit dieser Regel ergibt die alte Fassung c78a77b über `catalog.py` genau denselben Katalog wie die aktuelle Demodatei. Die Nachrechnung vom 15.12.2026 verwendete die beiden lokalen Fassungen. Der direkte Lesevergleich gegen Atlas steht noch aus. [Aktueller Demokatalog](../tests/fixtures/demo_catalog.json)
 
 Nicht geprüft: der Agent mit MongoDB Atlas, `gpt-4o-mini` mit Variante A und in den Modellmodi, Windows und Linux.
 
@@ -222,10 +237,11 @@ Nicht geprüft: der Agent mit MongoDB Atlas, `gpt-4o-mini` mit Variante A und in
 
 | Thema | Mit wem |
 |---|---|
-| Lesevergleich Atlas gegen den [Demokatalog](../tests/fixtures/demo_catalog.json) wiederholen. Rechnerisch gleich seit dem 14.12., siehe [Weitere Prüfungen](#weitere-prüfungen) | Person 1, 2, 3 |
+| Code pushen, danach den Kurzcheck gegen Render wiederholen. Atlas ist seit dem 16.12. aktuell, der Bewertungsfilter fehlt auf Render bis zum Push. Künftige Änderungen an Atlas auch in die [Demodatei](../tests/fixtures/demo_catalog.json) übernehmen | Person 1, 2, 3 |
 | Regel „fehlende Verfügbarkeit gilt als lieferbar“ bestätigen. Die Website zeigt dann „Lieferbar“, obwohl der Datensatz nichts dazu sagt | Person 1, 2 |
 | `search_products` meldet nicht, wenn die Trefferliste gekürzt ist. Ein Feld mit der Gesamtzahl der Treffer würde helfen, ändert aber die Schnittstelle und muss vor der Messreihe entschieden sein | Person 3, 5 |
-| Bewertungsregeln für die Sollrechnung abstimmen, mindestens 20 Aufträge mit Soll für den Testsatz | Person 5 |
+| Bewertungsregeln für die Sollrechnung abstimmen, mindestens 20 Aufträge mit Soll auf dem neuen Katalog, Format in [versuchsplan.md](versuchsplan.md#testsatz-person-5) | Person 5 |
+| Versuchsreihen V1 bis V4 nach [versuchsplan.md](versuchsplan.md), Läufe mit `gpt-4o-mini` erst nach Freigabe | Person 4, 5 |
 | Zusätzliche Forschungsfragen: Projektbeschreibung und Teamplan nennen mindestens eine, die Folien mindestens zwei | alle |
 
 Den Stand aller Rollen gegen die Projektbeschreibung zeigt [projektstand.md](projektstand.md).

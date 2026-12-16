@@ -68,7 +68,7 @@ Kurze Einträge zu Entscheidungen, Alternativen und Überraschungen. Stand: 12.1
 
 # Lernweg: KI-Einkaufsagent
 
-Entscheidungen und Ergebnisse stehen ausführlich in [agent.md](agent.md). Hier nur, was unterwegs überrascht hat. Stand: 15.12.2026.
+Entscheidungen und Ergebnisse stehen ausführlich in [agent.md](agent.md). Hier nur, was unterwegs überrascht hat. Stand: 16.12.2026.
 
 ## Verwendete Versionen
 
@@ -77,7 +77,7 @@ Entscheidungen und Ergebnisse stehen ausführlich in [agent.md](agent.md). Hier 
 | Python | 3.12.16 | macOS 27, Apple M4, 24 GB |
 | mcp | 2.3.0 | Client aus demselben SDK wie der Server |
 | openai (Python-Paket) | 3.68.0 | nur als Client für die OpenAI-kompatible Schnittstelle von Ollama |
-| Ollama | 0.40.21 | über Homebrew |
+| Ollama | 0.40.22 | über Homebrew, Messungen vom 12. und 13.12. mit 0.40.21 |
 | qwen3.5:9b | d63f830f28d5 | Standardmodell |
 | llama3.1:8b | 46e0c10c039e | Vergleichsmodell |
 
@@ -97,3 +97,12 @@ Entscheidungen und Ergebnisse stehen ausführlich in [agent.md](agent.md). Hier 
 - **Erst messen, dann optimieren.** Laut Protokollen brauchen alle MCP-Aufrufe eines Auftrags zusammen etwa 0,03 s, das Sprachmodell den Rest der 10 bis 60 s. Ein Zwischenspeicher im Server hätte also nichts gebracht.
 - **Erst die Live-Vorführung zeigte einen neuen Fehler.** Alle Tests waren grün, trotzdem endete Demo-Auftrag 1 mit Qwen in einer Rückfrage. Qwen trug einen Aufpreis pro Werktag ein, den der Auftrag nicht nennt, und die neue Aufpreis-Regel fragte deshalb nach. Die Tests hatten diesen Fall nicht abgedeckt, weil das simulierte Modell solche Werte nur liefert, wenn ein Test sie vorgibt. Jetzt verwirft das Programm den Wert mit Hinweis, ein Test hält den Fall fest.
 - **Das Soll steht jetzt im Protokoll**, aber erst nach dem Lauf. So lassen sich Testreihen mit `scripts/auswertung.py` auszählen, ohne die Aufträge noch einmal zuzuordnen. Ein Test stellt sicher, dass der Agent das Soll nicht zu sehen bekommt.
+
+## Nach der Antwort von Prof. Nanopoulos am 16.12.2026
+
+- **Die Antwort hat den Versuchsumfang festgelegt:** voller Testsatz mit beiden Modellen, drei Wiederholungen bei Temperatur 0, Trefferquote je Auftrag, mindestens zwei Prüfmodi mit vollem Testsatz. Daraus ist [versuchsplan.md](versuchsplan.md) entstanden. Das Werkzeug hält dafür jetzt Temperatur und Datenquelle im Protokoll fest, und die Auswertung zeigt je Auftrag, wie stabil das Ergebnis war.
+- **Echte Firmennamen in Atlas.** Erst der direkte Lesevergleich zeigte, dass in Atlas echte Namen eines bekannten Unternehmens und eines Vereins als Händler stehen. Das verstößt gegen § 1.4 und wäre mit jedem Lauf an ein kommerzielles Modell gegangen. Die neuen erfundenen Namen sollen glaubwürdig klingen, aber nichts verraten: Aus „Postenmarkt West“ wurde „Technikmarkt West“, weil „Posten“ schon nach Billiganbieter klingt.
+- **„Gemeinsamer Katalogzugriff“ war zu ungenau formuliert.** Website und MCP-Server teilen sich den Code und die Quelle, aber keinen Prozess und keine Verbindung. Ein Teammitglied hat die Formulierung zu Recht hinterfragt. Das Nachverfolgen im Code ergab: Die Sache stimmte, die Beschreibung nicht ([projektstand.md](projektstand.md#datenwege-und-katalogzugriff)).
+- **Der Ruhezustand verfälscht Zeiten unbemerkt.** Ein Lauf meldete 80,7 s, dauerte aber rund 13 Minuten, weil der Rechner zwischendurch schlief. Pythons `perf_counter` zählt unter macOS die Schlafzeit nicht mit. Seitdem laufen Reihen mit `caffeinate -i`.
+- **Qwen nutzt einen neuen Filter von selbst.** Für den Bewertungsfilter von B wurden weder Prompt noch Agent geändert, Tool-Beschreibung und Schema reichten. Im Modus `model+code` wählte Qwen dagegen bei „Preis am wichtigsten“ das schnellste statt des günstigsten Angebots. Die Vorliebe hatte es selbst richtig erkannt.
+- **Für die Demo braucht es keine Weboberfläche.** Das Problem waren die stillen Wartezeiten und dass der Unterschied zwischen A und B nur im Protokoll stand. Beides löst die Terminalausgabe jetzt selbst.
