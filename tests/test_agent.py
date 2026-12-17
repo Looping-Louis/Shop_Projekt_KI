@@ -335,6 +335,44 @@ class DeliveryTradeoffTest(AgentTestCase):
         self.assertEqual(policy.preferences, [("total_price", "hoch")])
 
 
+class RatingTradeoffTest(AgentTestCase):
+    async def test_willingness_to_pay_for_rating_changes_winner(self):
+        order = ("Ich möchte die Teralume Duo 15. Für jede Verbesserung der Händlerbewertung um 0,1 Punkte "
+                 "ist mir ein Angebot {} € mehr wert. Wähle nach diesem Verhältnis zwischen Gesamtpreis "
+                 "und Bewertung. Die Lieferzeit ist mir egal.")
+        for rate, cents, winner, comparison_value in (("0,10", 10, "PB-012-A1", 2760), ("0,50", 50, "PB-012-A3", 3090)):
+            for variant in ("A", "B"):
+                with self.subTest(rate=rate, variant=variant):
+                    raw = raw_policy(product_name="Teralume Duo 15", delivery_day_value_cents=cents,
+                                     preferences=prefer("seller_rating"))
+                    run = await self.run_agent(FakeLlm(raw), variant, "model+code", order=order.format(rate))
+                    self.assertIsNone(run["policy"]["delivery_day_value_cents"])
+                    self.assertEqual(run["policy"]["rating_tradeoff"], {"points": 0.1, "cents": cents})
+                    self.assertEqual(run["result"]["status"], agent.RECOMMENDATION)
+                    self.assertEqual(run["result"]["offer"]["offer_id"], winner)
+                    self.assertEqual(run["result"]["offer"]["comparison_total_cents"], comparison_value)
+                    self.assertEqual(run["answer"]["source"], "code")
+                    self.assertIn(f"{rate} € Aufpreis pro 0,1 Punkte", "\n".join(agent.policy_lines(run["policy"])))
+                    self.assertIn("Vergleichswert", "\n".join(agent.result_lines(run, "http://shop")))
+
+    def test_explicit_budget_applies_without_requiring_a_delivery_time(self):
+        order = "Je 0,2 Punkte bessere Bewertung zahle ich 0,30 € mehr. Maximal 35 € inklusive Versand. Die Lieferzeit ist mir egal."
+        policy = rules.read_policy(raw_policy(max_total_price_eur=35), order)
+        result = agent.evaluate([offer("match", 3400, days=None, rating=4.9),
+                                 offer("quick", 3400, days=(1, 1), rating=4.9),
+                                 offer("over-budget", 3501, rating=5),
+                                 offer("no-rating", 2000, rating=None)], policy)
+        self.assertEqual([(row["offer_id"], row["comparison_total_cents"]) for row in result["ranking"]],
+                         [("match", 3415), ("quick", 3415)])
+        self.assertEqual({row["offer_id"] for row in result["excluded"]}, {"over-budget", "no-rating"})
+
+    def test_ambiguous_rating_premium_prompts_for_clarification(self):
+        order = "Pro 0,1 Punkte bessere Händlerbewertung zahle ich 0,10 € oder 0,50 € mehr."
+        policy = rules.read_policy(raw_policy(), order)
+        self.assertIsNone(policy.rating_tradeoff)
+        self.assertIn("Verbesserung der Händlerbewertung", policy.clarification)
+
+
 class FlowTest(AgentTestCase):
     policy = raw_policy(product_name="Nuvora Slim 10", preferences=prefer("total_price"))
 

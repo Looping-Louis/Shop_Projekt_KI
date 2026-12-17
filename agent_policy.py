@@ -64,6 +64,12 @@ class Condition:
         return f"{label} {prefix}{value}{' ' + unit if unit else ''}"
 
 
+@dataclass(frozen=True)
+class RatingTradeoff:
+    points: float
+    cents: int
+
+
 @dataclass
 class Policy:
     product_name: str | None = None
@@ -80,6 +86,11 @@ class Policy:
     delivery_day_value_cents: int | None = None  # Aufpreis pro eingespartem Werktag
     clarification: str | None = None
     priority_order: list[str] = field(default_factory=list)  # Weitere Kriterien zählen bei Gleichstand.
+    rating_tradeoff: RatingTradeoff | None = None
+
+    @property
+    def has_fixed_tradeoff(self) -> bool:
+        return self.delivery_day_value_cents is not None or self.rating_tradeoff is not None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -136,6 +147,8 @@ MONEY_UNIT = r"€|(?:euro|eur|cent)\b"
 MONEY = re.compile(rf"(?<![\w.,])({MONEY_NUMBER})\s*({MONEY_UNIT})", re.I)
 MONEY_RANGE = re.compile(rf"(?<![\w.,])(?:{MONEY_NUMBER})\s*(?:bis|oder|[-–—])\s*"
                          rf"(?:{MONEY_NUMBER})\s*(?:{MONEY_UNIT})", re.I)
+ORDER_CLAUSES = re.compile(r"(?<=[.!?;])\s+|\n+|\s+aber\s+|\s+und\s+(?=höchstens\b|maximal\b)", re.I)
+RATING_STEP = re.compile(r"\b(?:um|pro|je)\s+(\d+(?:[.,]\d+)?)\s*(?:punkte?|bewertungspunkte?|sterne?)\b", re.I)
 EQUAL_CRITERION = re.compile(
     r"\bbei\s+(?:gleich|identisch)\w*\s+(?:(?P<total_price>(?:gesamt)?preis\w*|kosten)"
     r"|(?P<seller_rating>(?:händler)?bewertung\w*)|(?P<delivery_time>lieferzeit\w*))\b", re.I)
@@ -207,7 +220,7 @@ def _money_amounts(text: str) -> set[Decimal | None]:
 
 def _read_delivery_tradeoff(order: str, model_value: int | None) -> tuple[int | None, str | None, str]:
     """Ein eindeutiger Betrag im Auftrag hat Vorrang vor der Modellausgabe."""
-    clauses = re.split(r"(?<=[.!?;])\s+|\n+|\s+aber\s+|\s+und\s+(?=höchstens\b|maximal\b)", order.lower())
+    clauses = ORDER_CLAUSES.split(order.lower())
     tradeoff = [clause for clause in clauses if PER_DAY.search(clause)
                 and re.search(r"\b(?:früher|schneller|eingespart|lieferzeit)\w*\b", clause)
                 and (MONEY.search(clause) or re.search(r"\b(?:zahl\w*|aufpreis|mehrkosten|wert)\b", clause))]
@@ -226,6 +239,26 @@ def _read_delivery_tradeoff(order: str, model_value: int | None) -> tuple[int | 
             return int(amount), None, " ".join(clause for clause in clauses if clause not in tradeoff)
     return None, ("Wie viel dürfen Sie pro eingespartem Werktag mehr zahlen? "
                   "Bitte geben Sie den vollständigen Auftrag mit einem eindeutigen Betrag erneut ein."), order
+
+
+def _read_rating_tradeoff(order: str) -> tuple[RatingTradeoff | None, str | None, str]:
+    clauses = ORDER_CLAUSES.split(order)
+    tradeoff = [clause for clause in clauses
+                if re.search(r"\b(?:je|pro|jed\w*)\b", clause, re.I)
+                and re.search(r"\b(?:(?:händler)?bewertung\w*|sterne?)\b", clause, re.I)
+                and (MONEY.search(clause) or re.search(r"\b(?:zahl\w*|aufpreis|mehrkosten|wert)\b", clause, re.I))]
+    if not tradeoff:
+        return None, None, order
+    text = " ".join(tradeoff)
+    amounts = _money_amounts(text)
+    steps = {Decimal(value.replace(",", ".")) for value in RATING_STEP.findall(text)}
+    unclear_direction = re.search(r"\b(?:nicht bereit|schlechter\w*|rabatt|abzug|kein\w* aufpreis)\b", text, re.I)
+    if len(amounts) == len(steps) == 1 and not MONEY_RANGE.search(text) and not unclear_direction:
+        amount, points = amounts.pop(), steps.pop()
+        if amount is not None and amount >= 0 and amount == amount.to_integral_value() and 0 < points <= 5:
+            return RatingTradeoff(float(points), int(amount)), None, " ".join(clause for clause in clauses if clause not in tradeoff)
+    return None, ("Welcher Aufpreis gilt für welche Verbesserung der Händlerbewertung? "
+                  "Bitte geben Sie den vollständigen Auftrag mit einem eindeutigen Betrag und Bewertungsschritt erneut ein."), order
 
 
 def _read_priority_order(order: str) -> list[str]:
@@ -248,15 +281,20 @@ def read_policy(data: dict, order: str) -> Policy:
     name = re.sub(r"\bpower\s*banks?\b", "", data.get("product_name") or "", flags=re.I).strip(" -,\"„“")
     policy.product_name = name or None
     policy.brand = (data.get("brand") or "").strip() or None
-    policy.delivery_day_value_cents, policy.clarification, other_clauses = _read_delivery_tradeoff(
-        order, data.get("delivery_day_value_cents"))
-    if data.get("delivery_day_value_cents") is not None and policy.delivery_day_value_cents is None \
-            and not policy.clarification:
+    policy.rating_tradeoff, rating_question, remaining_order = _read_rating_tradeoff(order)
+    model_day_value = None if policy.rating_tradeoff or rating_question else data.get("delivery_day_value_cents")
+    policy.delivery_day_value_cents, delivery_question, other_clauses = _read_delivery_tradeoff(
+        remaining_order, model_day_value)
+    policy.clarification = rating_question or delivery_question
+    if model_day_value is not None and policy.delivery_day_value_cents is None and not policy.clarification:
         policy.assumptions.append("Einen Aufpreis pro eingespartem Werktag nennt der Auftrag nicht. Er wurde ignoriert.")
-    if policy.delivery_day_value_cents is None:
+    if not policy.has_fixed_tradeoff:
         policy.priority_order = _read_priority_order(order)
 
     in_order = _numbers_in_order(order)
+    tradeoff_amounts = {policy.delivery_day_value_cents}
+    if policy.rating_tradeoff:
+        tradeoff_amounts.add(policy.rating_tradeoff.cents)
 
     def check_number(label: str, value: float) -> None:
         if float(value) not in in_order:
@@ -270,12 +308,13 @@ def read_policy(data: dict, order: str) -> Policy:
         if value < 0 or (value == 0 and key != "max_delivery_days"):
             policy.assumptions.append(f"{label} {format_number(value)} ist kein sinnvoller Wert und wurde ignoriert.")
             continue
-        if key == "min_seller_rating" and policy.priority_order and value not in _literal_numbers(order):
+        if (key == "min_seller_rating" and (policy.priority_order or policy.rating_tradeoff)
+                and value not in _literal_numbers(other_clauses)):
             policy.assumptions.append(f"Mindestbewertung {format_number(value)} steht nicht im Auftrag und wurde verworfen.")
             continue
-        if key == "max_total_price_eur" and policy.delivery_day_value_cents is not None:
+        if key == "max_total_price_eur" and policy.has_fixed_tradeoff:
             budget_cents = to_cents(value)
-            if budget_cents == policy.delivery_day_value_cents and budget_cents not in _money_amounts(other_clauses):
+            if budget_cents in tradeoff_amounts and budget_cents not in _money_amounts(other_clauses):
                 continue  # Der genannte Aufpreis ist kein Höchstpreis für das ganze Angebot.
         setattr(policy, key, value)
         check_number(label, value)
@@ -289,12 +328,16 @@ def read_policy(data: dict, order: str) -> Policy:
             if condition.attribute in NUMBER_ATTRIBUTES and condition.value not in (0, 1):
                 check_number(LABELS[condition.attribute][0], condition.value)
 
-    seen = set()
+    seen = set(policy.priority_order)
+    if policy.has_fixed_tradeoff:
+        seen.add("total_price")
+    if policy.delivery_day_value_cents is not None:
+        seen.add("delivery_time")
+    if policy.rating_tradeoff:
+        seen.add("seller_rating")
+        if re.search(r"\blieferzeit\b[^.!?;]*\begal\b", order, re.I):
+            seen.add("delivery_time")
     for record in data.get("preferences", []):
-        if policy.delivery_day_value_cents is not None and record["criterion"] in ("total_price", "delivery_time"):
-            continue  # Preis und Lieferzeit werden bereits gemeinsam in Cent verglichen.
-        if record["criterion"] in policy.priority_order:
-            continue
         if record["criterion"] not in seen:
             seen.add(record["criterion"])
             policy.preferences.append((record["criterion"], record["weight"]))
@@ -305,7 +348,7 @@ def read_policy(data: dict, order: str) -> Policy:
             policy.wishes.append((condition, record["weight"]))
 
     if (not policy.priority_order and not policy.preferences and not policy.wishes
-            and policy.delivery_day_value_cents is None and not policy.clarification):
+            and not policy.has_fixed_tradeoff and not policy.clarification):
         policy.preferences.append(("total_price", "hoch"))
         policy.assumptions.append("Keine Präferenz genannt. Unter den passenden Angeboten zählt der Gesamtpreis.")
     return policy
@@ -430,7 +473,7 @@ def check_offer(offer: Offer, policy: Policy) -> tuple[list[str], list[str]]:
 
     add(offer.in_stock is True, {True: "lieferbar", False: "ausverkauft", None: "Verfügbarkeit: keine Angabe"}[offer.in_stock])
     total = offer.total_cents
-    if total is None and (policy.max_total_price_eur is not None or policy.delivery_day_value_cents is not None):
+    if total is None and (policy.max_total_price_eur is not None or policy.has_fixed_tradeoff):
         add(False, "Gesamtpreis: keine Angabe")
     elif total is not None and policy.max_total_price_eur is not None:
         limit = to_cents(policy.max_total_price_eur)
@@ -440,12 +483,11 @@ def check_offer(offer: Offer, policy: Policy) -> tuple[list[str], list[str]]:
     elif offer.delivery_days is not None and policy.max_delivery_days is not None:
         add(offer.delivery_days[1] <= policy.max_delivery_days,
             f"Lieferung in {format_days(offer.delivery_days)} bei höchstens {policy.max_delivery_days}")
-    if policy.min_seller_rating is not None:
-        if offer.seller_rating is None:
-            add(False, "Händlerbewertung: keine Angabe")
-        else:
-            add(offer.seller_rating >= policy.min_seller_rating,
-                f"Händlerbewertung {format_number(offer.seller_rating)} bei mindestens {format_number(policy.min_seller_rating)}")
+    if offer.seller_rating is None and (policy.min_seller_rating is not None or policy.rating_tradeoff):
+        add(False, "Händlerbewertung: keine Angabe")
+    elif offer.seller_rating is not None and policy.min_seller_rating is not None:
+        add(offer.seller_rating >= policy.min_seller_rating,
+            f"Händlerbewertung {format_number(offer.seller_rating)} bei mindestens {format_number(policy.min_seller_rating)}")
     for condition in policy.required:
         ok, actual = _meets(condition, offer)
         add(ok, f"{actual} (verlangt: {condition.text()})")
@@ -471,11 +513,27 @@ def _criterion_key(offer: Offer, criterion: str) -> int | float:
     return value if CRITERIA[criterion] else -value
 
 
+def _comparison_total(offer: Offer, policy: Policy) -> Decimal | None:
+    if offer.total_cents is None:
+        return None
+    total = Decimal(offer.total_cents)
+    if policy.delivery_day_value_cents is not None:
+        if offer.delivery_days is None:
+            return None
+        total += policy.delivery_day_value_cents * (offer.delivery_days[1] - 1)
+    if policy.rating_tradeoff:
+        if offer.seller_rating is None:
+            return None
+        rating_gap = Decimal(5) - Decimal(str(offer.seller_rating))
+        total += rating_gap * policy.rating_tradeoff.cents / Decimal(str(policy.rating_tradeoff.points))
+    return total
+
+
 def rank(offers: list[Offer], policy: Policy) -> list[tuple[int | float, Offer]]:
     """Gewichtete Summe: je Kriterium 1 für den besten, 0 für den schlechtesten Wert im Feld.
 
     Eine ausdrückliche Prioritätsreihenfolge entscheidet vor den gewichteten Vorlieben.
-    Bei einem festen Aufpreis pro Werktag ist der Vergleichswert in Cent.
+    Bei einem festen Aufpreis ist der Vergleichswert in Cent.
     Verglichen wird nur unter den Angeboten, die alle harten Vorgaben erfüllen.
     Unbekannte Werte bekommen 0 Punkte.
     """
@@ -499,12 +557,14 @@ def rank(offers: list[Offer], policy: Policy) -> list[tuple[int | float, Offer]]
             if _meets(condition, offer)[0]:
                 scores[offer.offer_id] += WEIGHTS[weight]
     ranked = [(round(scores[offer.offer_id] / total_weight, 6), offer) for offer in offers]
-    rate = policy.delivery_day_value_cents
-    if rate is not None:
-        costs = [(offer.total_cents + rate * (offer.delivery_days[1] - 1), score, offer)
-                 for score, offer in ranked if offer.total_cents is not None and offer.delivery_days is not None]
-        costs.sort(key=lambda item: (item[0], -item[1], _tie_break(item[2])))
-        return [(cost, offer) for cost, _, offer in costs]
+    if policy.has_fixed_tradeoff:
+        costs = [(cost, score, offer) for score, offer in ranked
+                 if (cost := _comparison_total(offer, policy)) is not None]
+        if policy.rating_tradeoff and policy.delivery_day_value_cents is None:
+            costs.sort(key=lambda item: (item[0], -item[1], item[2].total_cents, item[2].offer_id))
+        else:
+            costs.sort(key=lambda item: (item[0], -item[1], _tie_break(item[2])))
+        return [(int(cost.quantize(Decimal(1), ROUND_HALF_UP)), offer) for cost, _, offer in costs]
     return sorted(ranked, key=lambda item: (tuple(_criterion_key(item[1], key) for key in policy.priority_order),
                                            -item[0], _tie_break(item[1])))
 

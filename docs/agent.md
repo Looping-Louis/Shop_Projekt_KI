@@ -34,7 +34,7 @@ Der Agent nimmt einen Kaufauftrag in natürlicher Sprache entgegen, fragt den Sh
 
 In `model+code` ergänzt das Programm die MCP-Daten und berechnet die Rangfolge sowohl bei einer gültigen Empfehlung als auch bei „kein passendes Angebot“. Das Protokoll enthält die Modellentscheidung unter `attempts`, die Rangfolge unter `evaluation` und das geprüfte Ergebnis unter `result`.
 
-**Ausnahme: fester Aufpreis pro Werktag** (seit 15.12.2026). Nennt der Auftrag einen festen Betrag pro eingespartem Werktag, entfällt der Abruf durch das Modell. In jedem Modus lädt dann das Programm alle Angebote, entscheidet und schreibt auch die Begründung. Solche Aufträge zeigen keinen Unterschied zwischen den Modi. Im Modellvergleich müssen sie getrennt ausgewiesen werden.
+Nennt der Auftrag einen festen Aufpreis pro eingespartem Werktag oder pro Verbesserung der Händlerbewertung, lädt das Programm in jedem Modus die Angebote, berechnet die Rangfolge und formuliert die Begründung.
 
 **Der Begründungstext wird geprüft.** Verworfen wird ein Text mit Zahlen, die nicht in den Daten stehen, mit einem falschen „günstigste“ oder „schnellste“ oder mit Tagesabständen („zwei Tage länger“), weil die Modelle dabei Abstand und Richtung verwechseln. Das Modell bekommt einmal eine Rückmeldung. Danach erscheint ein Text aus dem Programm, der als solcher gekennzeichnet ist.
 
@@ -55,6 +55,7 @@ Diese Regeln muss die Sollrechnung der Versuche teilen, sonst weichen Soll und A
 - Eine ausdrückliche Regel wie „bei gleicher Händlerbewertung gewinnt der günstigere Preis“ legt eine Reihenfolge fest. Das Programm vergleicht zuerst die Bewertung. Der Gesamtpreis entscheidet bei gleicher Bewertung.
 - Ohne Vorliebe zählt der Gesamtpreis. Die Ausgabe nennt diese Annahme.
 - Bei einem festen Aufpreis pro eingespartem Werktag vergleicht das Programm in jedem Modus alle passenden Angebote über MCP. Der Vergleichswert ist der Gesamtpreis inklusive Versand plus Aufpreis mal (späteste Lieferzeit in Werktagen minus eins). Weitere Vorlieben zählen bei gleichem Vergleichswert. Angebote ohne bekannten Gesamtpreis oder Lieferzeit scheiden aus. Bei einem mehrdeutigen Betrag fragt der Agent nach. Nennt nur das Modell einen Aufpreis und spricht der Auftrag nirgends von früherer oder schnellerer Lieferung, wird der Wert mit einem Hinweis verworfen.
+- Bei einem Aufpreis pro Bewertungsschritt ist der Vergleichswert der Gesamtpreis inklusive Versand plus Aufpreis mal (5 minus Händlerbewertung) geteilt durch den Bewertungsschritt. Gerechnet wird mit dem angegebenen Schritt, zum Beispiel 0,1 Bewertungspunkten. Angebote brauchen einen bekannten Gesamtpreis und eine Händlerbewertung. Bei unklaren Beträgen oder Schritten fragt der Agent nach.
 - Gleichstand: Gesamtpreis, Lieferzeit, Händlerbewertung, `offer_id`.
 - Ein genauer Modellname gewinnt: „Travel 20“ ist nicht „Travel 20 Pro“.
 

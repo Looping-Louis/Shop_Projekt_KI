@@ -81,6 +81,7 @@ Harte Bedingungen (nur, was der Auftrag verbindlich verlangt, z. B. "höchstens"
 Weiche Vorlieben (beeinflussen nur die Reihenfolge):
 - delivery_day_value_cents: fester Aufpreis in Cent pro eingespartem Werktag. "1 € mehr für jeden Werktag früher"
   ergibt 100. Setze dafür weder eine Preisobergrenze noch eine Lieferfrist oder ein Gewicht für Preis/Lieferzeit.
+  Einen Aufpreis pro Verbesserung der Händlerbewertung wertet das Programm direkt aus dem Auftrag aus.
 - preferences: criterion mit weight hoch, mittel oder niedrig. total_price = günstig, delivery_time = schnell,
   seller_rating = gut bewerteter Händler, weight_g = leicht, capacity_mah = viel Kapazität,
   max_single_usb_c_output_w = viel USB-C-Leistung, wireless_output_w = viel kabellose Leistung.
@@ -288,7 +289,7 @@ def evaluate(offers: list[rules.Offer], policy: rules.Policy) -> dict:
     met = {offer.offer_id: good for offer, good, _ in checked}
     excluded = sorted((item for item in checked if item[2]),
                       key=lambda item: (len(item[2]), item[0].in_stock is not True, rules._tie_break(item[0])))
-    metric = "score" if policy.delivery_day_value_cents is None else "comparison_total_cents"
+    metric = "comparison_total_cents" if policy.has_fixed_tradeoff else "score"
     return {
         "ranking": [{**offer_facts(offer), metric: value, "met": met[offer.offer_id]} for value, offer in ranking],
         "excluded": [{**offer_facts(offer), "violated": violated} for offer, _, violated in excluded],
@@ -307,10 +308,16 @@ def decisive_text(evaluation: dict, policy: rules.Policy, hint: str | None) -> s
     best = ranking[0]
     text = (f"{best['product']} von {best['seller']} erfüllt alle Vorgaben: {best['total']} inkl. Versand, "
             f"Lieferung in {best['delivery']}.")
-    if policy.delivery_day_value_cents is not None:
-        rate = rules.format_euro(policy.delivery_day_value_cents)
+    if policy.has_fixed_tradeoff:
+        if policy.delivery_day_value_cents is not None:
+            rate = rules.format_euro(policy.delivery_day_value_cents)
+            text += f" Die Berechnung verwendet {rate} Aufpreis pro eingespartem Werktag."
+        if policy.rating_tradeoff:
+            rate = rules.format_euro(policy.rating_tradeoff.cents)
+            points = rules.format_number(policy.rating_tradeoff.points)
+            text += f" Eine um {points} Punkte bessere Händlerbewertung ist im Vergleich {rate} wert."
         value = rules.format_euro(best["comparison_total_cents"])
-        text += f" Mit {rate} Aufpreis pro eingespartem Werktag ergibt sich ein Vergleichswert von {value}."
+        text += f" Der Vergleichswert beträgt {value}."
         if len(ranking) > 1:
             second = ranking[1]
             text += f" Das nächstplatzierte Angebot von {second['seller']} kommt auf {rules.format_euro(second['comparison_total_cents'])}."
@@ -545,7 +552,7 @@ async def run_order(order: str, llm: Llm, target, *, variant: str, mode: str = "
             run["result"] = {"status": CLARIFICATION, "hint": policy.clarification, "offer": None}
             return
 
-        fixed_tradeoff = policy.delivery_day_value_cents is not None
+        fixed_tradeoff = policy.has_fixed_tradeoff
         model_attempt = None
         if not fixed_tradeoff:
             step("abrufen", "Modell wählt die MCP-Aufrufe")
@@ -640,10 +647,15 @@ def policy_lines(policy: dict) -> list[str]:
     if policy.get("priority_order"):
         order = " → ".join(rules.LABELS[criterion][0] for criterion in policy["priority_order"])
         soft.insert(0, f"Reihenfolge {order}")
-    rate = policy.get("delivery_day_value_cents")
-    if rate is not None:
-        soft = [f"{rules.format_euro(rate)} Aufpreis pro eingespartem Werktag",
-                *([f"bei gleichem Vergleichswert: {', '.join(soft)}"] if soft else [])]
+    tradeoffs = []
+    if (rate := policy.get("delivery_day_value_cents")) is not None:
+        tradeoffs.append(f"{rules.format_euro(rate)} Aufpreis pro eingespartem Werktag")
+    if rating := policy.get("rating_tradeoff"):
+        rate = rules.format_euro(rating["cents"])
+        points = rules.format_number(rating["points"])
+        tradeoffs.append(f"{rate} Aufpreis pro {points} Punkte besserer Händlerbewertung")
+    if tradeoffs:
+        soft = tradeoffs + ([f"bei gleichem Vergleichswert: {', '.join(soft)}"] if soft else [])
     lines = ["ERKANNTE VORGABEN", f"  Muss:      {'; '.join(hard) or 'keine (außer lieferbar)'}",
              f"  Vorlieben: {'; '.join(soft) or 'keine'}"]
     lines += [f"  Unklar:    {text}" for text in policy["ambiguities"]]
@@ -761,7 +773,7 @@ def result_lines(run: dict, shop_url: str) -> list[str]:
     if run["policy"]["uncheckable"] and status == RECOMMENDATION:
         lines.append(f"  Unter Vorbehalt, nicht prüfbar: {'; '.join(run['policy']['uncheckable'])}")
 
-    fixed_tradeoff = run["policy"].get("delivery_day_value_cents") is not None
+    fixed_tradeoff = run["policy"].get("delivery_day_value_cents") is not None or bool(run["policy"].get("rating_tradeoff"))
     source = {"model": "vom Modell formuliert", "code": "vom Programm formuliert"}[run["answer"]["source"]]
     if run["answer"]["source"] == "code" and not fixed_tradeoff and not ranking_checked:
         source += ", der Modelltext war leer oder nicht durch die Daten belegt"

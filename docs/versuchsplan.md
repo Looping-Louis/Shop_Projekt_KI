@@ -44,7 +44,7 @@ Mindestens 20 Aufträge, festgelegt vor dem ersten Lauf und danach nicht mehr ge
 - `art`: `eindeutig`, `Zielkonflikt`, `Fallstrick` oder `unerfüllbar`. Die Auswertung bildet daraus eine Tabelle je Auftragsart.
 - `expected_offer_id`: Soll, unabhängig vom Agenten berechnet nach den [Bewertungsregeln](agent.md#bewertungsregeln). `null` heißt „kein passendes Angebot“. Der Agent sieht das Soll nie.
 - Fallstricke im Katalog: [fallstricke.md](fallstricke.md). Die sechs Demo-Aufträge in [demo/auftraege.json](../demo/auftraege.json) haben dasselbe Format. Sie wurden beim Entwickeln benutzt und gehören deshalb nicht in den Testsatz.
-- Aufträge mit festem Aufpreis pro Werktag laufen in jedem Modus über das Programm ([agent.md](agent.md#entscheidungen)). Im Modusvergleich gesondert ausweisen oder weglassen.
+- Aufträge mit festem Aufpreis pro Werktag oder Bewertungsschritt laufen in jedem Modus über das Programm. Für den Modusvergleich diese Fälle als Programmauswahl kennzeichnen. [Bewertungsablauf](agent.md#entscheidungen)
 
 Die Datei wird im Repo abgelegt und committet, bevor die erste Reihe startet. Unten heißt sie `testsatz.json`.
 
