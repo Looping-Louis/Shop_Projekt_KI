@@ -64,6 +64,8 @@ Bei fünf Produkten kommt das günstigste lieferbare Angebot von Technikmarkt We
 
 Innerhalb eines Produkts haben keine zwei Angebote denselben Gesamtpreis. Die Gleichstandsregel (Gesamtpreis, Lieferzeit, Bewertung, `offer_id`) entscheidet deshalb in keinem Auftrag über ein einzelnes Produkt.
 
+Zwischen verschiedenen Produkten kommen Gleichstände vor. Im Testsatz betrifft das T09: PB-003-A3 und PB-012-A3 kosten beide 28,90 € und sind beide richtig (`equivalent_offer_ids`).
+
 ## Bewusst nicht enthalten
 
 Uneinheitliche Lieferzeit-Angaben, Produkte ohne Angebot und Angebote ohne Verfügbarkeitsangabe kommen in den Daten nicht vor. Lieferzeiten sind einheitlich ganze Werktage (`delivery_workdays`). Server und Website können die fehlenden Fälle trotzdem verarbeiten (leere `offers`-Liste, fehlendes `availability`). Die Tests prüfen das mit einem eigenen synthetischen Testkatalog ([tests/test_mcp_server.py](../tests/test_mcp_server.py)).

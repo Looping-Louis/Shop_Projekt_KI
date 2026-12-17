@@ -296,6 +296,17 @@ def evaluate(offers: list[rules.Offer], policy: rules.Policy) -> dict:
     }
 
 
+def level_with_best(ranking: list[dict], policy: rules.Policy) -> list[dict]:
+    """Angebote, die nach dem Auftrag so gut sind wie Platz 1 und nur durch die Gleichstandsregel dahinter liegen.
+
+    Der Gesamtpreis muss gleich sein: Ein teureres Angebot ohne Vorteil bei den Vorlieben ist nicht gleichwertig.
+    Feste Aufpreise kommen hier nicht vor, dort entscheidet immer das Programm.
+    """
+    facts = {"total_price": "total_cents", "delivery_time": "delivery_days_max", "seller_rating": "seller_rating"}
+    keys = ["score", "total_cents", *(facts[criterion] for criterion in policy.priority_order)]
+    return [item for item in ranking if all(item[key] == ranking[0][key] for key in keys)]
+
+
 def decisive_text(evaluation: dict, policy: rules.Policy, hint: str | None) -> str:
     """Begründung allein aus den Daten. Ersatz, falls der Modelltext nicht stimmt."""
     ranking, excluded = evaluation["ranking"], evaluation["excluded"]
@@ -585,7 +596,10 @@ async def run_order(order: str, llm: Llm, target, *, variant: str, mode: str = "
                          "offer": ranking[0] if ranking else None}
         if model_attempt:
             decision = model_attempt["decision"]
-            if ranking and decision["offer_id"] == ranking[0]["offer_id"]:
+            chosen = next((item for item in level_with_best(ranking, policy)
+                           if item["offer_id"] == decision["offer_id"]), None)
+            if chosen:  # Platz 1 oder gleichwertig: Die Wahl des Modells bleibt stehen.
+                run["result"]["offer"] = chosen
                 run["answer"] = {"text": decision["explanation"], "source": "model"}
                 return
             if ranking:
@@ -768,6 +782,8 @@ def result_lines(run: dict, shop_url: str) -> list[str]:
             retry = " im zweiten Versuch" if len(run["attempts"]) > 1 else ""
             checks = "harte Vorgaben, genannte Werte und Rangfolge" if ranking_checked else "harte Vorgaben und genannte Werte"
             lines.append(f"  Vom Programm geprüft{retry}: {checks}.")
+            if ranking_checked and offer["offer_id"] != evaluation["ranking"][0]["offer_id"]:
+                lines.append(f"  Nach den Vorgaben gleichwertig mit {evaluation['ranking'][0]['offer_id']}.")
     elif status == RECOMMENDATION:
         lines.append(f"  {run['attempts'][-1]['decision']['offer_id']} (kommt in keiner Tool-Antwort vor)")
     if run["policy"]["uncheckable"] and status == RECOMMENDATION:
@@ -867,7 +883,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--model", help="Modellname, Standard: $LLM_MODEL")
     parser.add_argument("--mcp-url", help="laufender MCP-Server statt Start über stdio, z. B. http://127.0.0.1:8000/mcp "
                                           "(--variant dann passend zum Server angeben)")
-    parser.add_argument("--orders", type=Path, help="JSON-Liste mit Aufträgen: [{id, order, expected_offer_id?}]")
+    parser.add_argument("--orders", type=Path, help="JSON-Liste mit Aufträgen: [{id, order, expected_offer_id?, "
+                                                     "equivalent_offer_ids?}]")
     parser.add_argument("--repeat", type=int, default=1, help="Wiederholungen je Auftrag")
     parser.add_argument("--max-rounds", type=int, default=MAX_ROUNDS, help="Obergrenze der Agentenschleife")
     parser.add_argument("--replay", type=Path, help="gespeicherten Lauf anzeigen (kein Live-Lauf)")
@@ -891,9 +908,15 @@ def outcome(run: dict) -> str:
     return offer["offer_id"] if offer and status == RECOMMENDATION else status
 
 
-def expected_outcome(expected_offer_id: str | None) -> str:
-    """Soll aus der Auftragsdatei. null heißt: kein passendes Angebot."""
-    return expected_offer_id or NO_MATCH
+def expected_outcomes(item: dict) -> list[str]:
+    """Alle richtigen Ergebnisse aus Auftragsdatei oder Protokoll, das Soll zuerst. Leer: kein Soll bekannt.
+
+    expected_offer_id null heißt: kein passendes Angebot. equivalent_offer_ids nennt Angebote, die nach dem
+    Auftrag genauso richtig sind.
+    """
+    if "expected_offer_id" not in item:
+        return []
+    return [item["expected_offer_id"] or NO_MATCH, *item.get("equivalent_offer_ids", [])]
 
 
 async def execute(order: str, args: argparse.Namespace, name: str = "lauf", quiet: bool = False,
@@ -923,16 +946,16 @@ async def execute(order: str, args: argparse.Namespace, name: str = "lauf", quie
 async def execute_batch(args: argparse.Namespace) -> int:
     orders, errors, checked, correct = json.loads(args.orders.read_text(encoding="utf-8")), 0, 0, 0
     for item in orders:
-        expected = {"expected_offer_id": item["expected_offer_id"]} if "expected_offer_id" in item else None
+        expected = {key: item[key] for key in ("expected_offer_id", "equivalent_offer_ids") if key in item}
+        accepted = expected_outcomes(item)
         for number in range(1, args.repeat + 1):
             run = await execute(item["order"], args, name=item["id"], quiet=True, extra=expected)
             got = outcome(run)
             errors += run["result"]["status"] == ERROR
             verdict = ""
-            if expected:
-                expected_value = expected_outcome(expected["expected_offer_id"])
-                checked, correct = checked + 1, correct + (got == expected_value)
-                verdict = "OK" if got == expected_value else f"ABWEICHUNG, Soll {expected_value}"
+            if accepted:
+                checked, correct = checked + 1, correct + (got in accepted)
+                verdict = "OK" if got in accepted else f"ABWEICHUNG, Soll {' oder '.join(accepted)}"
             if not args.json:
                 offer = run["result"]["offer"]
                 seller = ""

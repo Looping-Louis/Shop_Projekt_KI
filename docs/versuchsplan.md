@@ -43,6 +43,7 @@ Mindestens 20 Aufträge, festgelegt vor dem ersten Lauf und danach nicht mehr ge
 
 - `art`: `eindeutig`, `Zielkonflikt`, `Fallstrick` oder `unerfüllbar`. Die Auswertung bildet daraus eine Tabelle je Auftragsart.
 - `expected_offer_id`: Soll, unabhängig vom Agenten berechnet nach den [Bewertungsregeln](agent.md#bewertungsregeln). `null` heißt „kein passendes Angebot“. Der Agent sieht das Soll nie.
+- `equivalent_offer_ids` (optional): weitere Angebote, die nach dem Auftrag genauso richtig sind, etwa bei gleichem Gesamtpreis. Beispiel T09: PB-003-A3 und PB-012-A3 kosten beide 28,90 €. Jedes davon zählt als richtig.
 - Fallstricke im Katalog: [fallstricke.md](fallstricke.md). Die sechs Demo-Aufträge in [demo/auftraege.json](../demo/auftraege.json) haben dasselbe Format. Sie wurden beim Entwickeln benutzt und gehören deshalb nicht in den Testsatz.
 - Aufträge mit festem Aufpreis pro Werktag oder Bewertungsschritt laufen in jedem Modus über das Programm. Für den Modusvergleich diese Fälle als Programmauswahl kennzeichnen. [Bewertungsablauf](agent.md#entscheidungen)
 
@@ -61,7 +62,7 @@ Die Laufzahlen gelten für 20 Aufträge, Variante B und 3 Wiederholungen. Die Da
 
 Pflicht sind 300 neue Läufe, davon 60 kostenpflichtige. Mit Qwen sind das rund 8 Stunden Rechenzeit, die sich über Nacht mit `caffeinate` erledigen lassen.
 
-In `model+code` wählt das Modell ein Angebot. Das Programm prüft dessen Pflichtvorgaben und vergleicht die passenden Angebote. Findet es nach den erkannten Vorlieben ein besseres Angebot, korrigiert es die Wahl. Für den Modellvergleich lässt sich die ursprüngliche Entscheidung aus `attempts` auslesen. `evaluation` enthält den Angebotsvergleich und `result` das geprüfte Ergebnis. Im Modus `code` bestimmt das Programm die Rangfolge für jeden Auftrag. [Ablauf der Testreihen](agent.md#testreihen-für-person-5)
+In `model+code` wählt das Modell ein Angebot. Das Programm prüft dessen Pflichtvorgaben und vergleicht die passenden Angebote. Findet es nach den erkannten Vorlieben ein besseres Angebot, korrigiert es die Wahl. Für den Modellvergleich zeigt die Auswertung die erste Wahl des Modells in der Spalte „Modellwahl richtig“, gelesen aus `attempts`. `evaluation` enthält den Angebotsvergleich und `result` das geprüfte Ergebnis. Im Modus `code` bestimmt das Programm die Rangfolge für jeden Auftrag. [Ablauf der Testreihen](agent.md#testreihen-für-person-5)
 
 **Warum Qwen für V2.** Ein Modell genügt laut Professor, die Wahl ist zu begründen:
 - Qwen kostet nichts und läuft lokal, Auftrag und Daten bleiben auf dem Rechner. Das passt zur KMU-Frage nach Kosten und Datenschutz (§ 1.4).

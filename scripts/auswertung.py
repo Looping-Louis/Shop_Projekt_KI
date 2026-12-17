@@ -8,7 +8,12 @@ Aufruf aus dem Projektverzeichnis:
 
 Das Soll schreibt agent.py --orders seit dem 15.12.2026 nach dem Lauf ins Protokoll
 (expected_offer_id). Für ältere Läufe kommt es aus der Auftragsdatei (--orders), zugeordnet über
-die Auftrags-ID. Läufe ohne Soll werden gezählt, aber nicht bewertet.
+die Auftrags-ID. Läufe ohne Soll werden gezählt, aber nicht bewertet. Nennt der Auftrag gleichwertige
+Angebote (equivalent_offer_ids), zählt jedes davon als richtig.
+
+"richtig" bewertet das Endergebnis, in model+code also nach einer Korrektur durch das Programm.
+"Modellwahl richtig" bewertet die erste Wahl des Modells, bevor das Programm etwas beanstandet oder
+korrigiert hat. Gezählt werden dort nur Läufe, in denen das Modell gewählt hat.
 
 Gruppiert wird nach Modell, Temperatur, Datenquelle, MCP-Variante und Modus. Die Spalte
 "Ergebnisse" zeigt je Auftrag, wie oft welches Ergebnis kam ("PB-006-A1 ×3" heißt: in allen drei
@@ -27,7 +32,7 @@ from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from agent import ERROR, RUNS_DIR, expected_outcome, outcome  # noqa: E402
+from agent import ERROR, NO_MATCH, RECOMMENDATION, RUNS_DIR, expected_outcomes, outcome  # noqa: E402
 
 
 def load_runs(paths: list[Path]) -> list[dict]:
@@ -43,14 +48,27 @@ def load_runs(paths: list[Path]) -> list[dict]:
     return runs
 
 
-def expected_for(run: dict, orders: dict[str, dict]) -> str | None:
-    """Soll als Ergebnis-Text oder None, wenn für den Lauf keines bekannt ist."""
-    if "expected_offer_id" in run:
-        return expected_outcome(run["expected_offer_id"])
+def expected_for(run: dict, orders: dict[str, dict]) -> list[str]:
+    """Alle richtigen Ergebnisse oder eine leere Liste, wenn für den Lauf kein Soll bekannt ist."""
     item = orders.get(run.get("order_id"), {})
-    if "expected_offer_id" in item:
-        return expected_outcome(item["expected_offer_id"])
-    return None
+    if "expected_offer_id" not in run:
+        return expected_outcomes(item)
+    # Protokolle mit Soll, aber von vor dem Feld equivalent_offer_ids, ergänzt die Auftragsdatei.
+    if "equivalent_offer_ids" not in run and item.get("expected_offer_id") == run["expected_offer_id"]:
+        return expected_outcomes({**item, "expected_offer_id": run["expected_offer_id"]})
+    return expected_outcomes(run)
+
+
+def model_choice(run: dict) -> str | None:
+    """Erste Wahl des Modells oder None, wenn es nicht gewählt hat (Modus code, feste Aufpreise, Abbruch)."""
+    if not run.get("attempts"):
+        return None
+    decision = run["attempts"][0]["decision"]
+    return NO_MATCH if decision["result"] == "no_match" else decision["offer_id"] or RECOMMENDATION
+
+
+def share(values: list[tuple[str, list[str]]]) -> str:
+    return f"{sum(value in accepted for value, accepted in values)} von {len(values)}"
 
 
 def temperature(settings: dict) -> str:
@@ -93,18 +111,19 @@ def summarize(runs: list[dict], orders: dict[str, dict], column: str | None = No
         groups[key + extra(run)].append(run)
 
     head = ["Modell", "Temp.", "Daten", "Variante", "Modus"] + ([column] if column else [])
-    head += ["Läufe", "richtig"] + (["Ergebnisse"] if column == "Auftrag" else [])
+    head += ["Läufe", "richtig", "Modellwahl richtig"] + (["Ergebnisse"] if column == "Auftrag" else [])
     head += ["techn. Fehler", "Ø Dauer", "Ø MCP Modell", "Ø MCP Programm", "Text vom Programm"]
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for key, group in sorted(groups.items()):
-        with_target = [(run, expected_for(run, orders)) for run in group]
-        with_target = [(run, target) for run, target in with_target if target is not None]
-        correct = sum(outcome(run) == target for run, target in with_target)
+        with_target = [(run, accepted) for run in group if (accepted := expected_for(run, orders))]
+        final = [(outcome(run), accepted) for run, accepted in with_target]
+        chosen = [(choice, accepted) for run, accepted in with_target if (choice := model_choice(run))]
         calls = [call["caller"] for run in group for call in run.get("tool_calls", [])]
         answers = [run["answer"]["source"] for run in group if run.get("answer")]
         count = len(group)
         cells = [*key, str(count),
-                 f"{correct} von {len(with_target)}" if with_target else "kein Soll",
+                 share(final) if final else "kein Soll",
+                 share(chosen) if chosen else "–",
                  *([results(group)] if column == "Auftrag" else []),
                  str(sum(run["result"]["status"] == ERROR for run in group)),
                  f"{sum(run['seconds'] for run in group) / count:.1f} s".replace(".", ","),

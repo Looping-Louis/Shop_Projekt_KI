@@ -32,7 +32,7 @@ Der Agent nimmt einen Kaufauftrag in natürlicher Sprache entgegen, fragt den Sh
 | `model+code` | Modell. Das Programm korrigiert die Wahl, wenn der Angebotsvergleich ein besseres Angebot ergibt. | Programm prüft Pflichtvorgaben, genannte Werte und Rangfolge. Bei Fehlern in Pflichtvorgaben oder Angaben bekommt das Modell einen zweiten Versuch. |
 | `model` | Modell | niemand. Probleme stehen nur im Protokoll |
 
-In `model+code` ergänzt das Programm die MCP-Daten und berechnet die Rangfolge sowohl bei einer gültigen Empfehlung als auch bei „kein passendes Angebot“. Das Protokoll enthält die Modellentscheidung unter `attempts`, die Rangfolge unter `evaluation` und das geprüfte Ergebnis unter `result`.
+In `model+code` ergänzt das Programm die MCP-Daten und berechnet die Rangfolge sowohl bei einer gültigen Empfehlung als auch bei „kein passendes Angebot“. Wählt das Modell ein gleichwertiges Angebot, bleibt seine Wahl stehen. Das Protokoll enthält die Modellentscheidung unter `attempts`, die Rangfolge unter `evaluation` und das geprüfte Ergebnis unter `result`.
 
 Nennt der Auftrag einen festen Aufpreis pro eingespartem Werktag oder pro Verbesserung der Händlerbewertung, lädt das Programm in jedem Modus die Angebote, berechnet die Rangfolge und formuliert die Begründung.
 
@@ -56,7 +56,7 @@ Diese Regeln muss die Sollrechnung der Versuche teilen, sonst weichen Soll und A
 - Ohne Vorliebe zählt der Gesamtpreis. Die Ausgabe nennt diese Annahme.
 - Bei einem festen Aufpreis pro eingespartem Werktag vergleicht das Programm in jedem Modus alle passenden Angebote über MCP. Der Vergleichswert ist der Gesamtpreis inklusive Versand plus Aufpreis mal (späteste Lieferzeit in Werktagen minus eins). Weitere Vorlieben zählen bei gleichem Vergleichswert. Angebote ohne bekannten Gesamtpreis oder Lieferzeit scheiden aus. Bei einem mehrdeutigen Betrag fragt der Agent nach. Nennt nur das Modell einen Aufpreis und spricht der Auftrag nirgends von früherer oder schnellerer Lieferung, wird der Wert mit einem Hinweis verworfen.
 - Bei einem Aufpreis pro Bewertungsschritt ist der Vergleichswert der Gesamtpreis inklusive Versand plus Aufpreis mal (5 minus Händlerbewertung) geteilt durch den Bewertungsschritt. Gerechnet wird mit dem angegebenen Schritt, zum Beispiel 0,1 Bewertungspunkten. Angebote brauchen einen bekannten Gesamtpreis und eine Händlerbewertung. Bei unklaren Beträgen oder Schritten fragt der Agent nach.
-- Gleichstand: Gesamtpreis, Lieferzeit, Händlerbewertung, `offer_id`.
+- Gleichstand: Gesamtpreis, Lieferzeit, Händlerbewertung, `offer_id`. Gleichwertig sind Angebote, die bei den Vorlieben und beim Gesamtpreis gleichauf liegen. Nennt der Auftrag selbst eine Regel für den Gleichstand, gilt diese.
 - Ein genauer Modellname gewinnt: „Travel 20“ ist nicht „Travel 20 Pro“.
 
 ## Testreihen (für Person 5)
@@ -68,7 +68,7 @@ export CATALOG_SOURCE=json
 .venv/bin/python agent.py --orders testsatz.json --repeat 3 --variant A --mode code --model qwen3.5:9b --runs-dir laeufe/probe
 ```
 
-Die Datei ist eine JSON-Liste. `expected_offer_id` ist optional, `null` steht für „kein passendes Angebot“. `art` (eindeutig, Zielkonflikt, Fallstrick, unerfüllbar) ist optional und ergibt in der Auswertung eine Tabelle je Auftragsart. Das Soll geht nie an den Agenten.
+Die Datei ist eine JSON-Liste. `expected_offer_id` ist optional, `null` steht für „kein passendes Angebot“. `equivalent_offer_ids` nennt optional weitere Angebote, die nach dem Auftrag genauso richtig sind. `art` (eindeutig, Zielkonflikt, Fallstrick, unerfüllbar) ist optional und ergibt in der Auswertung eine Tabelle je Auftragsart. Das Soll geht nie an den Agenten.
 
 ```json
 [{"id": "preis", "art": "Zielkonflikt", "order": "Ich möchte …", "expected_offer_id": "PB-006-A1"}]
@@ -94,14 +94,14 @@ Die Terminalzeile je Testfall zeigt bei einer Empfehlung die Angebots-ID und den
 
 Für die Auswertung wichtig: Im Modus `code` sagt ein richtiges Ergebnis nichts darüber, ob das Modell die Daten selbst abgerufen hat. Das zeigt nur `caller`.
 
-Das Soll schreibt der Agent erst **nach** dem Lauf als `expected_offer_id` ins Protokoll. Am Ende der Reihe steht „x von y Läufen wie erwartet“. Die Tabellen für die Auswertung erzeugt ein Skript:
+Das Soll schreibt der Agent erst **nach** dem Lauf als `expected_offer_id` und gegebenenfalls `equivalent_offer_ids` ins Protokoll. Am Ende der Reihe steht „x von y Läufen wie erwartet“. Die Tabellen für die Auswertung erzeugt ein Skript:
 
 ```sh
 .venv/bin/python scripts/auswertung.py                          # alle Protokolle in laeufe/
 .venv/bin/python scripts/auswertung.py laeufe/probe/*.json --orders testsatz.json   # eine Reihe
 ```
 
-Es gibt Markdown-Tabellen aus: je Modell, Temperatur, Datenquelle, Variante und Modus, je Auftragsart (wenn die Auftragsdatei `art` hat) und je Auftrag. Die Spalten sind Läufe, richtig, technische Fehler, mittlere Dauer, MCP-Aufrufe durch Modell und Programm und wie oft der Begründungstext vom Programm kam. Je Auftrag zeigt „Ergebnisse“, wie oft welches Ergebnis kam, etwa `PB-006-A1 ×3`. Welche Läufe zusammengehören (gleicher Code, gleicher Katalog), entscheidet die Auswahl der Dateien. Läufe vor einer Katalog- oder Codeänderung gehören nicht in dieselbe Tabelle. Läufe vor dem 16.12.2026 stehen unter „Daten: nicht protokolliert“.
+Es gibt Markdown-Tabellen aus: je Modell, Temperatur, Datenquelle, Variante und Modus, je Auftragsart (wenn die Auftragsdatei `art` hat) und je Auftrag. Die Spalten sind Läufe, richtig, Modellwahl richtig, technische Fehler, mittlere Dauer, MCP-Aufrufe durch Modell und Programm und wie oft der Begründungstext vom Programm kam. „richtig“ bewertet das Endergebnis, in `model+code` also nach einer Korrektur durch das Programm. „Modellwahl richtig“ bewertet die erste Wahl des Modells davor und zählt nur Läufe, in denen das Modell gewählt hat. Je Auftrag zeigt „Ergebnisse“, wie oft welches Ergebnis kam, etwa `PB-006-A1 ×3`. Welche Läufe zusammengehören (gleicher Code, gleicher Katalog), entscheidet die Auswahl der Dateien. Läufe vor einer Katalog- oder Codeänderung gehören nicht in dieselbe Tabelle. Läufe vor dem 16.12.2026 stehen unter „Daten: nicht protokolliert“.
 
 Die sechs Aufträge in [demo/auftraege.json](../demo/auftraege.json) wurden zum Entwickeln der Prompts und für die Vorführung benutzt. Sie ersetzen den unabhängigen Testsatz nicht.
 
@@ -180,11 +180,11 @@ Das richtige Ergebnis ist also eine Leistung von Modell und Programm zusammen. F
 | Abruf | Llama rief in keinem Lauf der Reihe selbst `get_offers` auf | im Modus `code` lädt das Programm nach, in den Modellmodi fehlen die Angebote |
 | Abruf | `gpt-4o-mini` suchte bei „freie_suche“ nach „Powerbank 20000mAh 65W USB-C“ und bekam 10 der damals 13 Produkte, PB-009 war nicht dabei. Die drei Produkte, die es danach prüfte, hatten kein passendes Angebot | im Modus `code` lädt das Programm alle Produkte nach und findet PB-009-A2. In den Modellmodi hätte das richtige Angebot gefehlt |
 | Auswahl | Ohne Angebotsdaten erfand Llama Angebote („O-001“, 24,99 €) | `model+code` erkennt das, `model` gibt sie aus |
-| Auswahl | Qwen wählte (B, „preis“) 24,80 € als „günstigstes“ Angebot, obwohl 23,90 € in derselben Antwort stand | `model+code` erkennt das nicht, weil alle harten Vorgaben erfüllt sind |
+| Auswahl | Qwen wählte (B, „preis“) 24,80 € als „günstigstes“ Angebot, obwohl 23,90 € in derselben Antwort stand | `model+code` erkannte das damals nicht, weil alle harten Vorgaben erfüllt waren. Seit dem 17.12. prüft das Programm auch die Rangfolge und korrigiert die Wahl |
 | Auswahl | Qwen wählte (A, „freie_suche“, Modus `model`) 41,90 € statt 39,80 € und begründete das mit der schnelleren Lieferung | verlangt war „möglichst günstig“ |
 | Verstehen | Qwen setzte am 15.12. beim Auftrag „preis“ einen Aufpreis von 1 € pro eingespartem Werktag, der im Auftrag nicht vorkommt. Der Agent antwortete mit einer Rückfrage statt mit PB-006-A1 | Wert wird jetzt mit Hinweis verworfen. Eine Rückfrage kommt nur noch, wenn der Auftrag von früherer oder schnellerer Lieferung spricht |
 | Begründung | Qwen schrieb „das günstigste … 24,80 €“, „drei Werktage länger“ (richtig: zwei) und „die einzige Variante“ (richtig: eine von drei) | Prüfung und zweiter Versuch ergänzt |
-| Auswahl | Qwen wählte am 16.12. (neuer Katalog, B, „preis“, Modus `model+code`) PB-006-A3 für 26,90 € mit „der niedrigste Preis unter den schnellsten Lieferzeiten“, obwohl es selbst „Gesamtpreis (hoch)“ erkannt hatte. Richtig: PB-006-A1 für 23,90 € | `model+code` lässt das durch, weil alle harten Vorgaben erfüllt sind. Die Ausgabe sagt seitdem, was das Programm geprüft hat und was nicht. Aufzeichnung: [preis_model+code.json](../demo/aufzeichnungen/preis_model+code.json) |
+| Auswahl | Qwen wählte am 16.12. (neuer Katalog, B, „preis“, Modus `model+code`) PB-006-A3 für 26,90 € mit „der niedrigste Preis unter den schnellsten Lieferzeiten“, obwohl es selbst „Gesamtpreis (hoch)“ erkannt hatte. Richtig: PB-006-A1 für 23,90 € | `model+code` ließ das damals durch, weil alle harten Vorgaben erfüllt waren. Seit dem 17.12. prüft das Programm auch die Rangfolge und korrigiert die Wahl. Aufzeichnung: [preis_model+code.json](../demo/aufzeichnungen/preis_model+code.json) |
 
 Im Modus `model+code` kam Llama beim unerfüllbaren Auftrag nur zufällig zum richtigen Ergebnis: Die erste Wahl war ein erfundenes Angebot, die zweite „kein passendes Angebot“.
 

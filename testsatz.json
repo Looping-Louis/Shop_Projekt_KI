@@ -51,7 +51,8 @@
     "id": "T09",
     "art": "eindeutig",
     "order": "Ich brauche ein fest integriertes USB-C-Kabel und zusätzlich ein abnehmbares USB-C-Kabel im Lieferumfang. Wähle das günstigste Angebot.",
-    "expected_offer_id": "PB-003-A3"
+    "expected_offer_id": "PB-003-A3",
+    "equivalent_offer_ids": ["PB-012-A3"]
   },
   {
     "id": "T10",

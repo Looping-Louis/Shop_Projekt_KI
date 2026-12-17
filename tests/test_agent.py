@@ -518,6 +518,46 @@ class ModelModesTest(AgentTestCase):
                 self.assertIn("Programm hat die Empfehlung nach dem Angebotsvergleich korrigiert",
                               "\n".join(agent.result_lines(run, "http://shop")))
 
+    async def test_checked_mode_keeps_equivalent_choice(self):
+        # T09: PB-003-A3 und PB-012-A3 kosten beide 28,90 €. Verlangt ist nur das günstigste Angebot.
+        item = next(item for item in json.loads((ROOT / "testsatz.json").read_text(encoding="utf-8")) if item["id"] == "T09")
+        policy = raw_policy(preferences=prefer("total_price"), required_attributes=[
+            {"attribute": name, "op": "equal", "value": True}
+            for name in ("integrated_usb_c_cable", "extra_usb_c_cable_included")])
+        fetch = [[(tool, {"product_id": product}) for product in ("PB-003", "PB-012", "PB-008")
+                  for tool in ("get_product_details", "get_offers")]]
+
+        def choose(offer_id, price, days):
+            return {"result": "recommendation", "offer_id": offer_id, "total_price_eur": price,
+                    "delivery_days_max": days, "explanation": "Das Angebot passt."}
+
+        for variant in ("A", "B"):
+            for offer_id, days in (("PB-003-A3", 1), ("PB-012-A3", 3)):
+                with self.subTest(variant=variant, offer_id=offer_id):
+                    run = await self.run_agent(FakeLlm(policy, fetch, decisions=[choose(offer_id, 28.9, days)]),
+                                               variant, "model+code", order=item["order"])
+                    self.assertEqual(run["result"]["offer"]["offer_id"], offer_id)
+                    self.assertIn(agent.outcome(run), agent.expected_outcomes(item))
+                    self.assertEqual((run["attempts"][0]["problems"], run["answer"]["source"]), ([], "model"))
+                    text = "\n".join(agent.result_lines(run, "http://shop"))
+                    self.assertEqual("gleichwertig mit PB-003-A3" in text, offer_id == "PB-012-A3")
+        run = await self.run_agent(FakeLlm(policy, fetch, decisions=[choose("PB-008-A3", 45.9, 3)]),
+                                   "B", "model+code", order=item["order"])
+        self.assertEqual((run["result"]["offer"]["offer_id"], run["answer"]["source"]), ("PB-003-A3", "code"))
+
+    def test_only_offers_without_disadvantage_are_equivalent(self):
+        def level(offers, policy):
+            return [item["offer_id"] for item in agent.level_with_best(agent.evaluate(offers, policy)["ranking"], policy)]
+
+        fast, good = offer("fast", 1990, days=(1, 1), rating=4.1), offer("good", 1990, days=(3, 3), rating=4.8)
+        pricey = offer("pricey", 2090, days=(3, 3), rating=4.8)
+        self.assertEqual(level([fast, good, pricey], rules.Policy(preferences=[("total_price", "hoch")])), ["fast", "good"])
+        # Gleich gut bewertet, aber teurer: nicht gleichwertig.
+        self.assertEqual(level([fast, good, pricey], rules.Policy(preferences=[("seller_rating", "hoch")])), ["good"])
+        # "Bei gleichem Preis die bessere Bewertung" löst den Gleichstand auf.
+        self.assertEqual(level([fast, good, pricey], rules.Policy(priority_order=["total_price", "seller_rating"])), ["good"])
+        self.assertEqual(level([], rules.Policy()), [])
+
     async def test_checked_mode_corrects_false_no_match_with_full_offer_comparison(self):
         order = ("Ich möchte mindestens 15 W kabellos laden. Suche das günstigste Angebot "
                  "mit Lieferung innerhalb von drei Werktagen.")
@@ -621,7 +661,8 @@ class BatchTest(unittest.TestCase):
                           "offer": {"offer_id": "PB-006-A1", "seller": "Testhändler"}}, "seconds": 1.0}
         with tempfile.TemporaryDirectory() as directory:
             orders = Path(directory) / "auftraege.json"
-            orders.write_text(json.dumps([{"id": "preis", "order": "Auftrag", "expected_offer_id": "PB-006-A1"}]))
+            orders.write_text(json.dumps([{"id": "preis", "order": "Auftrag", "expected_offer_id": "PB-005-A2",
+                                           "equivalent_offer_ids": ["PB-006-A1"]}]))
             with (
                 contextlib.redirect_stdout(io.StringIO()) as output,
                 patch.object(agent, "RUNS_DIR", Path(directory)),
@@ -630,8 +671,9 @@ class BatchTest(unittest.TestCase):
             ):
                 self.assertEqual(agent.main(["--orders", str(orders)]), 0)
             saved = json.loads(next(Path(directory).glob("*_preis.json")).read_text(encoding="utf-8"))
-        self.assertNotIn("PB-006-A1", repr(run_order.call_args))
-        self.assertEqual(saved["expected_offer_id"], "PB-006-A1")
+        for offer_id in ("PB-005-A2", "PB-006-A1"):
+            self.assertNotIn(offer_id, repr(run_order.call_args))
+        self.assertEqual((saved["expected_offer_id"], saved["equivalent_offer_ids"]), ("PB-005-A2", ["PB-006-A1"]))
         self.assertIn("Händler: Testhändler", output.getvalue())
         self.assertIn("1 von 1 Läufen wie erwartet", output.getvalue())
 
