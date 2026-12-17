@@ -881,7 +881,12 @@ async def execute_batch(args: argparse.Namespace) -> int:
                 checked, correct = checked + 1, correct + (got == expected_value)
                 verdict = "OK" if got == expected_value else f"ABWEICHUNG, Soll {expected_value}"
             if not args.json:
-                print(f"{item['id']:<24} {number}/{args.repeat}  {got:<26} {run['seconds']:>6.1f} s  {verdict}", flush=True)
+                offer = run["result"]["offer"]
+                seller = ""
+                if run["result"]["status"] == RECOMMENDATION and offer:
+                    seller = f"  Händler: {offer.get('seller') or 'keine Angabe'}"
+                print(f"{item['id']:<24} {number}/{args.repeat}  {got:<26} {run['seconds']:>6.1f} s"
+                      f"{seller}  {verdict}", flush=True)
     if checked and not args.json:
         print(f"\n{correct} von {checked} Läufen wie erwartet, {errors} technische Fehler "
               f"(Variante {args.variant}, Modus {args.mode}).")

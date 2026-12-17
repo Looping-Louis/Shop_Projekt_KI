@@ -88,6 +88,8 @@ Jeder Lauf ergibt eine Datei in `laeufe/` oder im Ordner von `--runs-dir` (`laeu
 | `answer` | Begründung, `source` (`model` oder `code`), verworfene Texte |
 | `llm_calls`, `seconds`, `error` | Dauer und Tokenzahl je Modellaufruf, Gesamtdauer, Fehlerstelle |
 
+Die Terminalzeile je Testfall zeigt bei einer Empfehlung die Angebots-ID und den Händler.
+
 Für die Auswertung wichtig: Im Modus `code` sagt ein richtiges Ergebnis nichts darüber, ob das Modell die Daten selbst abgerufen hat. Das zeigt nur `caller`.
 
 Das Soll schreibt der Agent erst **nach** dem Lauf als `expected_offer_id` ins Protokoll. Am Ende der Reihe steht „x von y Läufen wie erwartet“. Die Tabellen für die Auswertung erzeugt ein Skript:

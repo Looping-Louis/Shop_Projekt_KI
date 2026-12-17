@@ -494,7 +494,8 @@ class BatchTest(unittest.TestCase):
         self.assertEqual(run_order.call_args.kwargs["data"]["catalog_source"], "json")
 
     def test_expected_result_is_logged_only_after_the_run(self):
-        run = {"result": {"status": agent.RECOMMENDATION, "offer": {"offer_id": "PB-006-A1"}}, "seconds": 1.0}
+        run = {"result": {"status": agent.RECOMMENDATION,
+                          "offer": {"offer_id": "PB-006-A1", "seller": "Testhändler"}}, "seconds": 1.0}
         with tempfile.TemporaryDirectory() as directory:
             orders = Path(directory) / "auftraege.json"
             orders.write_text(json.dumps([{"id": "preis", "order": "Auftrag", "expected_offer_id": "PB-006-A1"}]))
@@ -508,6 +509,7 @@ class BatchTest(unittest.TestCase):
             saved = json.loads(next(Path(directory).glob("*_preis.json")).read_text(encoding="utf-8"))
         self.assertNotIn("PB-006-A1", repr(run_order.call_args))
         self.assertEqual(saved["expected_offer_id"], "PB-006-A1")
+        self.assertIn("Händler: Testhändler", output.getvalue())
         self.assertIn("1 von 1 Läufen wie erwartet", output.getvalue())
 
 
