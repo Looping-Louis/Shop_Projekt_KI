@@ -428,6 +428,29 @@ class ModelModesTest(AgentTestCase):
         self.assertEqual(run["result"]["status"], agent.REJECTED)
         self.assertIn("KEINE GEPRÜFTE EMPFEHLUNG", "\n".join(agent.result_lines(run, "http://shop")))
 
+    async def test_checked_mode_corrects_recommendation_with_higher_total_price(self):
+        order = ("Ich brauche mindestens 100 W an einem einzelnen USB-C-Ausgang und mindestens zwei "
+                 "USB-C-Ausgangsbuchsen. Wähle das günstigste Angebot.")
+        policy = raw_policy(preferences=prefer("total_price"), required_attributes=[
+            {"attribute": "max_single_usb_c_output_w", "op": "min", "value": 100},
+            {"attribute": "usb_c_output_ports", "op": "min", "value": 2},
+        ])
+        fetch = [[("get_product_details", {"product_id": "PB-010"}), ("get_offers", {"product_id": "PB-010"})]]
+        wrong = {"result": "recommendation", "offer_id": "PB-010-A1", "total_price_eur": 60.80,
+                 "delivery_days_max": 5, "explanation": "Das Angebot passt."}
+
+        for variant in ("A", "B"):
+            with self.subTest(variant=variant):
+                run = await self.run_agent(FakeLlm(policy, fetch, decisions=[wrong]), variant, "model+code", order=order)
+                self.assertEqual(run["result"]["status"], agent.RECOMMENDATION)
+                self.assertEqual(run["result"]["offer"]["offer_id"], "PB-010-A2")
+                self.assertEqual(run["result"]["offer"]["total_cents"], 5890)
+                self.assertEqual(run["attempts"][0]["decision"]["offer_id"], "PB-010-A1")
+                self.assertIn("PB-010-A2", run["attempts"][0]["problems"][0])
+                self.assertEqual(run["answer"]["source"], "code")
+                self.assertIn("Programm hat die Empfehlung nach dem Angebotsvergleich korrigiert",
+                              "\n".join(agent.result_lines(run, "http://shop")))
+
     async def test_checked_mode_corrects_false_no_match_with_full_offer_comparison(self):
         order = ("Ich möchte mindestens 15 W kabellos laden. Suche das günstigste Angebot "
                  "mit Lieferung innerhalb von drei Werktagen.")

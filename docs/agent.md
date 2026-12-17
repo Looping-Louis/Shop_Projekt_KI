@@ -29,10 +29,10 @@ Der Agent nimmt einen Kaufauftrag in natürlicher Sprache entgegen, fragt den Sh
 | `--mode` | Wer wählt | Wer prüft |
 |---|---|---|
 | `code` (Standard) | Programm | Programm |
-| `model+code` | Modell. Bei einem falschen „kein passendes Angebot“ wählt das Programm | Programm prüft Pflichtvorgaben und genannte Werte. Bei einer fehlerhaften Empfehlung bekommt das Modell einen zweiten Versuch. |
+| `model+code` | Modell. Das Programm korrigiert die Wahl, wenn der Angebotsvergleich ein besseres Angebot ergibt. | Programm prüft Pflichtvorgaben, genannte Werte und Rangfolge. Bei Fehlern in Pflichtvorgaben oder Angaben bekommt das Modell einen zweiten Versuch. |
 | `model` | Modell | niemand. Probleme stehen nur im Protokoll |
 
-Meldet das Modell in `model+code` „kein passendes Angebot“, ergänzt das Programm die nötigen MCP-Daten und berechnet die Rangfolge. Der Lauf hält die Modellentscheidung und das geprüfte Ergebnis fest.
+In `model+code` ergänzt das Programm die MCP-Daten und berechnet die Rangfolge sowohl bei einer gültigen Empfehlung als auch bei „kein passendes Angebot“. Das Protokoll enthält die Modellentscheidung unter `attempts`, die Rangfolge unter `evaluation` und das geprüfte Ergebnis unter `result`.
 
 **Ausnahme: fester Aufpreis pro Werktag** (seit 15.12.2026). Nennt der Auftrag einen festen Betrag pro eingespartem Werktag, entfällt der Abruf durch das Modell. In jedem Modus lädt dann das Programm alle Angebote, entscheidet und schreibt auch die Begründung. Solche Aufträge zeigen keinen Unterschied zwischen den Modi. Im Modellvergleich müssen sie getrennt ausgewiesen werden.
 
@@ -232,7 +232,6 @@ Nicht geprüft: der Agent mit MongoDB Atlas, `gpt-4o-mini` mit Variante A und in
 - **Ausgelassene Wünsche bemerkt das Programm nicht.** Es warnt bei erfundenen Zahlen, aber nicht, wenn das Modell einen Teil des Auftrags überliest. Beispiel: Aus „am liebsten unter 200 Gramm“ wird nur „leicht“, aus „vom gut bewerteten Händler“ wird bei Qwen nichts. Deshalb zeigt die Ausgabe die erkannten Vorgaben vor dem Ergebnis.
 - **Erfundene Vorgaben werden nicht entfernt.** Eine Zahl, die nicht im Auftrag steht, erzeugt einen Hinweis, gilt aber trotzdem. Bei erfundenen Farben oder Ausstattungen gibt es keinen Hinweis.
 - **Die Textprüfung ist nicht vollständig.** Eine richtige Zahl beim falschen Angebot fällt nicht auf. Die Werte über der Begründung kommen deshalb immer direkt aus der Tool-Antwort.
-- **Bei einer konkreten Empfehlung in `model+code` bestimmt das Modell die Rangfolge.** Das Programm prüft Pflichtvorgaben und genannte Werte des gewählten Angebots.
 - **Kontextgröße.** Eine freie Suche über die damals 13 Produkte brauchte bis zu 12.311 von 16.384 Token. Ein deutlich größerer Katalog braucht mehr Kontext oder eine engere Suche. Außerdem liefert `search_products` höchstens 50 Produkte, ohne die Angabe `max_results` sogar nur 10. Die Antwort sagt nicht, dass Treffer weggelassen wurden.
 
 ## Offene Punkte im Team

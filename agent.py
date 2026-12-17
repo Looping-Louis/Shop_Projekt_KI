@@ -543,7 +543,7 @@ async def run_order(order: str, llm: Llm, target, *, variant: str, mode: str = "
             return
 
         fixed_tradeoff = policy.delivery_day_value_cents is not None
-        model_no_match = False
+        model_attempt = None
         if not fixed_tradeoff:
             step("abrufen", "Modell wählt die MCP-Aufrufe")
             messages = await fetch_with_model(llm, shop, order, run["policy_raw"], max_rounds)
@@ -553,16 +553,16 @@ async def run_order(order: str, llm: Llm, target, *, variant: str, mode: str = "
                  else "Modell entscheidet und begründet (ohne Prüfung durch das Programm)")
             outcome = await decide_with_model(llm, shop, messages, policy, check=mode == "model+code")
             run["attempts"] = outcome["attempts"]
-            model_no_match = mode == "model+code" and outcome["status"] == NO_MATCH
-            if not model_no_match:
+            if mode == "model" or outcome["status"] == REJECTED:
                 decision = run["attempts"][-1]["decision"]
                 offer = shop.find(decision["offer_id"]) if decision["result"] == "recommendation" else None
                 run["result"] = {"status": outcome["status"], "offer": offer_facts(offer) if offer else None, "hint": None}
                 run["answer"] = {"text": decision["explanation"], "source": "model"}
                 return
+            model_attempt = run["attempts"][-1]
 
-        if model_no_match:
-            step("vervollstaendigen", "Programm überprüft die Meldung „kein passendes Angebot“")
+        if model_attempt:
+            step("vervollstaendigen", "Programm ergänzt die Daten für den Angebotsvergleich")
         else:
             step("vervollstaendigen", "Programm ruft die Daten ab (feste Regel für den Aufpreis)" if fixed_tradeoff
                  else "Programm prüft, ob alle nötigen Daten vorliegen")
@@ -573,9 +573,18 @@ async def run_order(order: str, llm: Llm, target, *, variant: str, mode: str = "
         ranking = evaluation["ranking"]
         run["result"] = {"status": RECOMMENDATION if ranking else NO_MATCH, "hint": hint,
                          "offer": ranking[0] if ranking else None}
-        if model_no_match and ranking:
-            run["attempts"][-1]["problems"].append(f"Passendes Angebot gefunden: {ranking[0]['offer_id']}")
-        if fixed_tradeoff or model_no_match:
+        if model_attempt:
+            decision = model_attempt["decision"]
+            if ranking and decision["offer_id"] == ranking[0]["offer_id"]:
+                run["answer"] = {"text": decision["explanation"], "source": "model"}
+                return
+            if ranking:
+                best = ranking[0]
+                finding = "Passendes Angebot gefunden" if decision["result"] == "no_match" else "Besser platziertes Angebot"
+                model_attempt["problems"].append(f"{finding}: {best['offer_id']} für {best['total']} inkl. Versand")
+            elif decision["result"] == "recommendation":
+                model_attempt["problems"].append("Der Angebotsvergleich ergab keinen passenden Treffer.")
+        if fixed_tradeoff or model_attempt:
             step("begruenden", "Programm formuliert die Begründung")
             run["answer"] = {"text": decisive_text(evaluation, policy, hint), "source": "code"}
         else:
@@ -712,11 +721,13 @@ def result_lines(run: dict, shop_url: str) -> list[str]:
     if status == CLARIFICATION:
         return ["", "ERGEBNIS: RÜCKFRAGE", f"  {result['hint']}"]
     model_checked = run["settings"]["mode"] == "model+code" and bool(run.get("attempts"))
-    no_match_checked = model_checked and evaluation is not None
+    ranking_checked = model_checked and evaluation is not None
     if status == NO_MATCH:
         lines.append("ERGEBNIS: KEIN PASSENDES ANGEBOT")
-        if no_match_checked:
-            lines.append("  Das Programm hat das Ergebnis durch einen Angebotsvergleich bestätigt.")
+        if ranking_checked:
+            lines.append("  Auch der Angebotsvergleich des Programms ergab keinen passenden Treffer."
+                         if run["attempts"][-1]["decision"]["result"] == "no_match"
+                         else "  Der Angebotsvergleich des Programms ergab keinen passenden Treffer.")
     elif status == REJECTED:
         lines += ["ERGEBNIS: KEINE GEPRÜFTE EMPFEHLUNG", "  Die Wahl des Modells hat die Prüfung zweimal nicht bestanden:",
                   *[f"    - {text}" for text in run["attempts"][-1]["problems"]]]
@@ -731,12 +742,14 @@ def result_lines(run: dict, shop_url: str) -> list[str]:
                   f"  Im Shop prüfen: {shop_url.rstrip('/')}/produkte/{offer['product_id']}#angebot-{offer['offer_id']}"]
         if offer.get("met"):
             lines.append(f"  Erfüllt: {'; '.join(offer['met'])}")
-        if no_match_checked:
-            lines.append("  Das Modell meldete kein passendes Angebot. Das Programm hat danach ein passendes Angebot gefunden.")
+        if ranking_checked and run["answer"]["source"] == "code":
+            lines.append("  Das Modell meldete kein passendes Angebot. Das Programm hat danach ein passendes Angebot gefunden."
+                         if run["attempts"][-1]["decision"]["result"] == "no_match"
+                         else "  Das Programm hat die Empfehlung nach dem Angebotsvergleich korrigiert.")
         elif model_checked:
             retry = " im zweiten Versuch" if len(run["attempts"]) > 1 else ""
-            lines.append(f"  Vom Programm geprüft{retry}: harte Vorgaben und genannte Werte. "
-                         "Ob ein anderes Angebot besser passt, prüft dieser Modus nicht.")
+            checks = "harte Vorgaben, genannte Werte und Rangfolge" if ranking_checked else "harte Vorgaben und genannte Werte"
+            lines.append(f"  Vom Programm geprüft{retry}: {checks}.")
     elif status == RECOMMENDATION:
         lines.append(f"  {run['attempts'][-1]['decision']['offer_id']} (kommt in keiner Tool-Antwort vor)")
     if run["policy"]["uncheckable"] and status == RECOMMENDATION:
@@ -744,7 +757,7 @@ def result_lines(run: dict, shop_url: str) -> list[str]:
 
     fixed_tradeoff = run["policy"].get("delivery_day_value_cents") is not None
     source = {"model": "vom Modell formuliert", "code": "vom Programm formuliert"}[run["answer"]["source"]]
-    if run["answer"]["source"] == "code" and not fixed_tradeoff and not no_match_checked:
+    if run["answer"]["source"] == "code" and not fixed_tradeoff and not ranking_checked:
         source += ", der Modelltext war leer oder nicht durch die Daten belegt"
     if run["settings"]["mode"] == "code" and run["answer"]["source"] == "model":
         source += ", Zahlen mit den Daten abgeglichen"
