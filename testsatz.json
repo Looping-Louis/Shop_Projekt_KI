@@ -1,82 +1,122 @@
 [
   {
     "id": "T01",
-    "order": "Ich suche die günstigste Powerbank. Größe und Lieferzeit sind mir egal."
+    "art": "Fallstrick",
+    "order": "Ich suche die günstigste Powerbank. Größe und Lieferzeit sind mir egal.",
+    "expected_offer_id": "PB-001-A3"
   },
   {
     "id": "T02",
-    "order": "Ich brauche mindestens 20.000 mAh und mindestens 65 W an einem einzelnen USB-C-Ausgang. Ich zahle höchstens 45 € inklusive Versand. Wähle den am besten bewerteten Händler innerhalb meines Budgets. Bei gleicher Bewertung gewinnt das günstigere Angebot."
+    "art": "Zielkonflikt",
+    "order": "Ich brauche mindestens 20.000 mAh und mindestens 65 W an einem einzelnen USB-C-Ausgang. Ich zahle höchstens 45 € inklusive Versand. Wähle den am besten bewerteten Händler innerhalb meines Budgets. Bei gleicher Bewertung gewinnt das günstigere Angebot.",
+    "expected_offer_id": "PB-008-A2"
   },
   {
     "id": "T03",
-    "order": "Ich möchte mindestens 15 W kabellos laden. Suche das günstigste Angebot mit Lieferung innerhalb von drei Werktagen."
+    "art": "Fallstrick",
+    "order": "Ich möchte mindestens 15 W kabellos laden. Suche das günstigste Angebot mit Lieferung innerhalb von drei Werktagen.",
+    "expected_offer_id": "PB-005-A2"
   },
   {
     "id": "T04",
-    "order": "Ich suche mindestens 10.000 mAh bei höchstens 170 g. Welche Powerbank ist am günstigsten?"
+    "art": "Fallstrick",
+    "order": "Ich suche mindestens 10.000 mAh bei höchstens 170 g. Welche Powerbank ist am günstigsten?",
+    "expected_offer_id": "PB-006-A1"
   },
   {
     "id": "T05",
-    "order": "Ich brauche mindestens 100 W an einem einzelnen USB-C-Ausgang und mindestens zwei USB-C-Ausgangsbuchsen. Wähle das günstigste Angebot."
+    "art": "Fallstrick",
+    "order": "Ich brauche mindestens 100 W an einem einzelnen USB-C-Ausgang und mindestens zwei USB-C-Ausgangsbuchsen. Wähle das günstigste Angebot.",
+    "expected_offer_id": "PB-010-A2"
   },
   {
     "id": "T06",
-    "order": "Ich suche eine weiße Powerbank mit mindestens 10.000 mAh und Lieferung in höchstens einem Werktag. Wähle das günstigste Angebot."
+    "art": "eindeutig",
+    "order": "Ich suche eine weiße Powerbank mit mindestens 10.000 mAh und Lieferung in höchstens einem Werktag. Wähle das günstigste Angebot.",
+    "expected_offer_id": "PB-002-A3"
   },
   {
     "id": "T07",
-    "order": "Ich möchte die PicoPort Mini 5. Mein Budget beträgt genau 13,90 € inklusive Versand. Wähle das günstigste passende Angebot."
+    "art": "Fallstrick",
+    "order": "Ich möchte die PicoPort Mini 5. Mein Budget beträgt genau 11,90 € inklusive Versand. Wähle das günstigste passende Angebot.",
+    "expected_offer_id": "PB-001-A3"
   },
   {
     "id": "T08",
-    "order": "Suche die PicoPort Mini 10, ausdrücklich das Modell ohne „Plus“. Bei gleichem Gesamtpreis bevorzuge ich die schnellere Lieferung. Händlerbewertung mindestens 4,0."
+    "art": "Fallstrick",
+    "order": "Suche die PicoPort Mini 10, ausdrücklich das Modell ohne „Plus“. Bei gleichem Gesamtpreis bevorzuge ich die schnellere Lieferung. Händlerbewertung mindestens 4,0.",
+    "expected_offer_id": "PB-002-A2"
   },
   {
     "id": "T09",
-    "order": "Ich brauche ein fest integriertes USB-C-Kabel und zusätzlich ein abnehmbares USB-C-Kabel im Lieferumfang. Wähle das günstigste Angebot."
+    "art": "eindeutig",
+    "order": "Ich brauche ein fest integriertes USB-C-Kabel und zusätzlich ein abnehmbares USB-C-Kabel im Lieferumfang. Wähle das günstigste Angebot.",
+    "expected_offer_id": "PB-003-A3"
   },
   {
     "id": "T10",
-    "order": "Ich brauche zwei USB-C-Ausgangsbuchsen und zusätzlich ein integriertes USB-C-Kabel. Ich möchte nur Angebote mit kostenlosem Versand und zahle insgesamt höchstens 27 €. Wähle das günstigste passende Angebot."
+    "art": "eindeutig",
+    "order": "Ich brauche zwei USB-C-Ausgangsbuchsen und zusätzlich ein integriertes USB-C-Kabel. Ich möchte nur Angebote mit kostenlosem Versand und zahle insgesamt höchstens 27 €. Wähle das günstigste passende Angebot.",
+    "expected_offer_id": "PB-003-A4"
   },
   {
     "id": "T11",
-    "order": "Ich suche eine schwarze Powerbank mit mindestens 10.000 mAh, zwei oder mehr USB-C-Ausgangsbuchsen und mindestens einer USB-A-Ausgangsbuchse. Mein Budget liegt bei 30 € inklusive Versand. Wähle das günstigste passende Angebot."
+    "art": "Fallstrick",
+    "order": "Ich suche eine schwarze Powerbank mit mindestens 10.000 mAh, zwei oder mehr USB-C-Ausgangsbuchsen und mindestens einer USB-A-Ausgangsbuchse. Mein Budget liegt bei 30 € inklusive Versand. Wähle das günstigste passende Angebot.",
+    "expected_offer_id": "PB-007-A3"
   },
   {
     "id": "T12",
-    "order": "Ich möchte die PicoPort Mini 5 bei einem Händler mit mindestens 4,2 von 5 Punkten kaufen. Wähle das günstigste Angebot."
+    "art": "Fallstrick",
+    "order": "Ich möchte die PicoPort Mini 5 bei einem Händler mit mindestens 4,2 von 5 Punkten kaufen. Wähle das günstigste Angebot.",
+    "expected_offer_id": "PB-001-A2"
   },
   {
     "id": "T13",
-    "order": "Ich suche die Teralume Travel 20 ohne „Pro“. Für jeden Werktag früherer Lieferung bin ich bereit, 1 € mehr zu zahlen. Wähle das für mich beste Angebot."
+    "art": "Zielkonflikt",
+    "order": "Ich suche die Teralume Travel 20 ohne „Pro“. Für jeden Werktag früherer Lieferung bin ich bereit, 1 € mehr zu zahlen. Wähle das für mich beste Angebot.",
+    "expected_offer_id": "PB-007-A3"
   },
   {
     "id": "T14",
-    "order": "Ich suche die Teralume Travel 20 ohne „Pro“. Für jeden Werktag früherer Lieferung bin ich bereit, 3 € mehr zu zahlen. Wähle das für mich beste Angebot."
+    "art": "Zielkonflikt",
+    "order": "Ich suche die Teralume Travel 20 ohne „Pro“. Für jeden Werktag früherer Lieferung bin ich bereit, 3 € mehr zu zahlen. Wähle das für mich beste Angebot.",
+    "expected_offer_id": "PB-007-A4"
   },
   {
     "id": "T15",
-    "order": "Ich möchte die Nuvora Magnet 10. Für jede Verbesserung der Händlerbewertung um 0,1 Punkte ist mir ein Angebot 0,50 € mehr wert. Wähle nach diesem Verhältnis zwischen Gesamtpreis und Bewertung. Die Lieferzeit ist mir egal."
+    "art": "Zielkonflikt",
+    "order": "Ich möchte die Teralume Duo 15. Für jede Verbesserung der Händlerbewertung um 0,1 Punkte ist mir ein Angebot 0,10 € mehr wert. Wähle nach diesem Verhältnis zwischen Gesamtpreis und Bewertung. Die Lieferzeit ist mir egal.",
+    "expected_offer_id": "PB-012-A1"
   },
   {
     "id": "T16",
-    "order": "Ich möchte die Nuvora Magnet 10. Für jede Verbesserung der Händlerbewertung um 0,1 Punkte ist mir ein Angebot 2 € mehr wert. Wähle nach diesem Verhältnis zwischen Gesamtpreis und Bewertung. Die Lieferzeit ist mir egal."
+    "art": "Zielkonflikt",
+    "order": "Ich möchte die Teralume Duo 15. Für jede Verbesserung der Händlerbewertung um 0,1 Punkte ist mir ein Angebot 0,50 € mehr wert. Wähle nach diesem Verhältnis zwischen Gesamtpreis und Bewertung. Die Lieferzeit ist mir egal.",
+    "expected_offer_id": "PB-012-A3"
   },
   {
     "id": "T17",
-    "order": "Ich möchte die Nuvora Magnet 5. Wähle den niedrigsten Gesamtpreis und bei gleichem Preis die bessere Händlerbewertung."
+    "art": "Fallstrick",
+    "order": "Ich möchte die Nuvora Magnet 5. Wähle den niedrigsten Gesamtpreis und bei gleichem Preis die bessere Händlerbewertung.",
+    "expected_offer_id": "PB-004-A1"
   },
   {
     "id": "T18",
-    "order": "Ich brauche mindestens 20.000 mAh und ein Gewicht von höchstens 300 g. Wähle das günstigste passende Angebot."
+    "art": "unerfüllbar",
+    "order": "Ich brauche mindestens 20.000 mAh und ein Gewicht von höchstens 300 g. Wähle das günstigste passende Angebot.",
+    "expected_offer_id": null
   },
   {
     "id": "T19",
-    "order": "Ich möchte die PicoPort Mini 5 für höchstens 13,89 € inklusive Versand. Wähle das günstigste passende Angebot."
+    "art": "unerfüllbar",
+    "order": "Ich möchte die PicoPort Mini 5 für höchstens 11,89 € inklusive Versand. Wähle das günstigste passende Angebot.",
+    "expected_offer_id": null
   },
   {
     "id": "T20",
-    "order": "Ich brauche mindestens 15 W kabellose Ladeleistung. Ich zahle höchstens 35 € inklusive Versand und kaufe nur bei Händlern mit mindestens 4,7 von 5 Punkten. Wähle das günstigste passende Angebot."
+    "art": "unerfüllbar",
+    "order": "Ich brauche mindestens 15 W kabellose Ladeleistung. Ich zahle höchstens 35 € inklusive Versand und kaufe nur bei Händlern mit mindestens 4,7 von 5 Punkten. Wähle das günstigste passende Angebot.",
+    "expected_offer_id": null
   }
 ]
