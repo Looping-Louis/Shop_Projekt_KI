@@ -107,6 +107,35 @@ class PolicyTest(unittest.TestCase):
         slow, fast, good = offer("a", days=(3, 3)), offer("c", days=(1, 1)), offer("b", days=(1, 1), rating=4.9)
         self.assertEqual([o.offer_id for _, o in rules.rank([slow, fast, good], policy)], ["b", "c", "a"])
 
+    def test_best_rating_wins_and_price_breaks_rating_ties(self):
+        order = ("Ich brauche mindestens 65 W und zahle höchstens 45 €. Wähle den am besten bewerteten Händler. "
+                 "Bei gleicher Bewertung gewinnt das günstigere Angebot.")
+        expensive, best, cheap = (offer("expensive", 4400, rating=4.8), offer("best", 4290, rating=4.8),
+                                  offer("cheap", 3790, rating=4.6))
+        raw = raw_policy(max_total_price_eur=45, min_seller_rating=4,
+                         preferences=prefer("seller_rating") + prefer("total_price", "mittel"))
+        policy = rules.read_policy(raw, order)
+        self.assertEqual(policy.priority_order, ["seller_rating", "total_price"])
+        self.assertEqual(policy.max_total_price_eur, 45)
+        self.assertIsNone(policy.min_seller_rating)
+        self.assertEqual([item.offer_id for _, item in rules.rank([expensive, best, cheap], policy)],
+                         ["best", "expensive", "cheap"])
+
+    def test_lowest_price_wins_and_delivery_or_rating_breaks_price_ties(self):
+        fast = offer("fast", 1990, days=(2, 2), rating=4.1)
+        good = offer("good", 1990, days=(3, 3), rating=4.8)
+        expensive = offer("expensive", 2090, days=(1, 1), rating=4.9)
+        for preference, criterion, ranked in (
+            ("die schnellere Lieferung", "delivery_time", ["fast", "good", "expensive"]),
+            ("die bessere Händlerbewertung", "seller_rating", ["good", "fast", "expensive"]),
+        ):
+            with self.subTest(criterion=criterion):
+                order = f"Bei gleichem Gesamtpreis bevorzuge ich {preference}. Händlerbewertung mindestens 4,0."
+                policy = rules.read_policy(raw_policy(min_seller_rating=4, preferences=prefer(criterion)), order)
+                self.assertEqual(policy.priority_order, ["total_price", criterion])
+                self.assertEqual(policy.min_seller_rating, 4)
+                self.assertEqual([item.offer_id for _, item in rules.rank([fast, good, expensive], policy)], ranked)
+
     def test_wish_influences_order_only(self):
         wish = (rules.Condition("color", "equal", "schwarz"), "hoch")
         policy = rules.Policy(wishes=[wish])

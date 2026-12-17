@@ -71,7 +71,7 @@ Harte Bedingungen (nur, was der Auftrag verbindlich verlangt, z. B. "höchstens"
 - brand: nur eine ausdrücklich genannte Marke ohne Modell, sonst null.
 - max_total_price_eur: Höchstpreis in Euro, inklusive Versand.
 - max_delivery_days: späteste Lieferung in Werktagen (24 Stunden = 1, "bis übermorgen" = 2).
-- min_seller_rating: Mindestbewertung des Händlers (0 bis 5).
+- min_seller_rating: ausdrücklich genannte Mindestbewertung des Händlers (0 bis 5). „Am besten bewertet“ ist eine Vorliebe.
 - required_attributes: Pflichtmerkmale. Merkmale und Einheiten:
   capacity_mah (mAh), max_single_usb_c_output_w (Watt über USB-C), wireless_output_w (Watt kabellos, 0 = kann es nicht),
   weight_g (Gramm), usb_c_output_ports und usb_a_output_ports (Anzahl), integrated_usb_c_cable (fest verbautes Kabel, true/false),
@@ -318,6 +318,9 @@ def decisive_text(evaluation: dict, policy: rules.Policy, hint: str | None) -> s
     if len(ranking) == 1:
         return f"{text} Es ist das einzige passende Angebot."
     second = ranking[1]
+    if policy.priority_order:
+        criteria = " → ".join(rules.LABELS[criterion][0] for criterion in policy.priority_order)
+        return f"{text} Nach der Reihenfolge {criteria} liegt es vor dem Angebot von {second['seller']}."
     names = [rules.LABELS[criterion][0] for criterion, _ in policy.preferences] + [w.text() for w, _ in policy.wishes]
     tie = " Beide liegen nach Ihren Vorlieben gleichauf, es entscheiden Preis, Lieferzeit und Bewertung." \
         if second["score"] == best["score"] else ""
@@ -634,6 +637,9 @@ def policy_lines(policy: dict) -> list[str]:
     hard += [condition(item) for item in policy["required"]]
     soft = [f"{rules.LABELS[name][0]} ({weight})" for name, weight in policy["preferences"]]
     soft += [f"{condition(item)} ({weight})" for item, weight in policy["wishes"]]
+    if policy.get("priority_order"):
+        order = " → ".join(rules.LABELS[criterion][0] for criterion in policy["priority_order"])
+        soft.insert(0, f"Reihenfolge {order}")
     rate = policy.get("delivery_day_value_cents")
     if rate is not None:
         soft = [f"{rules.format_euro(rate)} Aufpreis pro eingespartem Werktag",
@@ -768,12 +774,16 @@ def result_lines(run: dict, shop_url: str) -> list[str]:
         def row(item: dict) -> str:
             return f"{item['offer_id']} {item['product']}, {item['seller']}: {item['total']}, Lieferung in {item['delivery']}"
         if evaluation["ranking"]:
-            metric = "Vergleichswert" if fixed_tradeoff else "Punkte 0 bis 1"
+            strict_order = bool(run["policy"].get("priority_order"))
+            metric = "Prioritätsreihenfolge" if strict_order else "Vergleichswert" if fixed_tradeoff else "Punkte 0 bis 1"
             count = len(evaluation["ranking"])
             lines += ["", f"VERGLEICH ({count} {'passendes Angebot' if count == 1 else 'passende Angebote'}, {metric})"]
             for i, item in enumerate(evaluation["ranking"][:5], 1):
-                value = rules.format_euro(item["comparison_total_cents"]) if fixed_tradeoff else f"{item['score']:.2f}"
-                lines.append(f"  {i}. {value}  {row(item)}")
+                value = ""
+                if not strict_order:
+                    value = rules.format_euro(item["comparison_total_cents"]) if fixed_tradeoff else f"{item['score']:.2f}"
+                    value += "  "
+                lines.append(f"  {i}. {value}{row(item)}")
         if evaluation["excluded"]:
             count = len(evaluation["excluded"])
             lines += ["", f"AUSGESCHLOSSEN ({count} {'Angebot' if count == 1 else 'Angebote, die knappsten zuerst'})"]
