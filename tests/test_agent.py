@@ -405,6 +405,8 @@ class ModelModesTest(AgentTestCase):
               ("get_offers", {"product_id": "PB-005"})]]
     wrong = {"result": "recommendation", "offer_id": "PB-005-A3", "total_price_eur": 34.9, "delivery_days_max": 1, "explanation": "x"}
     right = {"result": "recommendation", "offer_id": "PB-005-A2", "total_price_eur": 31.9, "delivery_days_max": 2, "explanation": "y"}
+    no_match = {"result": "no_match", "offer_id": None, "total_price_eur": None, "delivery_days_max": None,
+                "explanation": "Es gibt kein passendes Angebot."}
 
     async def test_model_mode_keeps_wrong_choice_but_logs_problems(self):
         run = await self.run_agent(FakeLlm(self.policy, self.fetch, decisions=[self.wrong]), "A", "model")
@@ -425,6 +427,37 @@ class ModelModesTest(AgentTestCase):
         run = await self.run_agent(FakeLlm(self.policy, self.fetch, decisions=[self.wrong, invented]), "B", "model+code")
         self.assertEqual(run["result"]["status"], agent.REJECTED)
         self.assertIn("KEINE GEPRÜFTE EMPFEHLUNG", "\n".join(agent.result_lines(run, "http://shop")))
+
+    async def test_checked_mode_corrects_false_no_match_with_full_offer_comparison(self):
+        order = ("Ich möchte mindestens 15 W kabellos laden. Suche das günstigste Angebot "
+                 "mit Lieferung innerhalb von drei Werktagen.")
+        policy = raw_policy(max_delivery_days=3, preferences=prefer("total_price"), required_attributes=[
+            {"attribute": "wireless_output_w", "op": "min", "value": 15}])
+        fetch = [[("get_product_details", {"product_id": "PB-012"}),
+                  ("get_offers", {"product_id": "PB-012"}),
+                  ("get_offers", {"product_id": "PB-005", "max_delivery_days": 1})]]
+        wrong = {"result": "recommendation", "offer_id": "PB-012-A1", "total_price_eur": 24.90,
+                 "delivery_days_max": 3, "explanation": "Das Angebot passt."}
+        run = await self.run_agent(FakeLlm(policy, fetch, decisions=[wrong, self.no_match]),
+                                   "B", "model+code", order=order)
+
+        self.assertIn("10 W", run["attempts"][0]["problems"][0])
+        self.assertEqual(run["attempts"][1]["decision"]["result"], "no_match")
+        self.assertEqual(run["result"]["status"], agent.RECOMMENDATION)
+        self.assertEqual(run["result"]["offer"]["offer_id"], "PB-005-A2")
+        self.assertEqual(run["result"]["offer"]["seller"], "Elektro am Markt")
+        self.assertEqual(run["answer"]["source"], "code")
+        self.assertIn("Programm hat danach ein passendes Angebot gefunden",
+                      "\n".join(agent.result_lines(run, "http://shop")))
+
+    async def test_checked_mode_confirms_no_match_when_all_offers_miss_budget(self):
+        policy = raw_policy(product_name="Nuvora Magnet 10", max_total_price_eur=1)
+        run = await self.run_agent(FakeLlm(policy, decisions=[self.no_match]), "A", "model+code",
+                                   order="Nuvora Magnet 10 für höchstens 1 €.")
+        self.assertEqual(run["result"]["status"], agent.NO_MATCH)
+        self.assertEqual(run["evaluation"]["ranking"], [])
+        self.assertTrue(run["evaluation"]["excluded"])
+        self.assertEqual(run["answer"]["source"], "code")
 
 
 class ErrorTest(AgentTestCase):
@@ -565,8 +598,9 @@ class OutputTest(AgentTestCase):
     policy = raw_policy(product_name="Teralume Duo 15", min_seller_rating=4.5, preferences=prefer("total_price"))
 
     async def test_stages_explain_the_waiting_time(self):
-        for mode, expected in (("code", ["verstehen", "abrufen", "vervollstaendigen", "entscheiden", "begruenden"]),
-                               ("model+code", ["verstehen", "abrufen", "entscheiden"])):
+        comparison = ["vervollstaendigen", "entscheiden", "begruenden"]
+        for mode, expected in (("code", ["verstehen", "abrufen", *comparison]),
+                               ("model+code", ["verstehen", "abrufen", "entscheiden", *comparison])):
             with self.subTest(mode=mode):
                 events = []
                 decision = {"result": "no_match", "offer_id": None, "total_price_eur": None,

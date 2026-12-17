@@ -61,7 +61,7 @@ Die Laufzahlen gelten für 20 Aufträge, Variante B und 3 Wiederholungen. Die Da
 
 Pflicht sind 300 neue Läufe, davon 60 kostenpflichtige. Mit Qwen sind das rund 8 Stunden Rechenzeit, die sich über Nacht mit `caffeinate` erledigen lassen.
 
-**Warum `model+code` für V1 und V3.** In diesem Modus entscheidet das Modell, und das Programm prüft nur. Unterschiede zwischen den Modellen und zwischen den Schnittstellen werden so sichtbar. Im Modus `code` entscheidet immer das Programm. Ein richtiges Ergebnis sagt dort wenig über das Modell aus (siehe [agent.md](agent.md#testreihen-für-person-5)).
+In `model+code` wählt das Modell ein Angebot, und das Programm prüft dessen Pflichtvorgaben. Meldet das Modell „kein passendes Angebot“, entscheidet das Programm nach eigenem Angebotsvergleich. Für den Modellvergleich lässt sich die ursprüngliche Entscheidung aus `attempts` auslesen. Ein solcher Lauf hat sowohl einen Modellversuch als auch eine Rangfolge unter `evaluation`. Im Modus `code` bestimmt das Programm die Rangfolge für jeden Auftrag. [Ablauf der Testreihen](agent.md#testreihen-für-person-5)
 
 **Warum Qwen für V2.** Ein Modell genügt laut Professor, die Wahl ist zu begründen:
 - Qwen kostet nichts und läuft lokal, Auftrag und Daten bleiben auf dem Rechner. Das passt zur KMU-Frage nach Kosten und Datenschutz (§ 1.4).

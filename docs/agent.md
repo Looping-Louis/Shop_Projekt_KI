@@ -29,10 +29,10 @@ Der Agent nimmt einen Kaufauftrag in natürlicher Sprache entgegen, fragt den Sh
 | `--mode` | Wer wählt | Wer prüft |
 |---|---|---|
 | `code` (Standard) | Programm | Programm |
-| `model+code` | Modell | Programm, nur harte Vorgaben und genannte Werte. Bei Fehlern ein zweiter Versuch |
+| `model+code` | Modell. Bei einem falschen „kein passendes Angebot“ wählt das Programm | Programm prüft Pflichtvorgaben und genannte Werte. Bei einer fehlerhaften Empfehlung bekommt das Modell einen zweiten Versuch. |
 | `model` | Modell | niemand. Probleme stehen nur im Protokoll |
 
-In den beiden Modellmodi lädt das Programm keine fehlenden Angebote nach. So bleibt sichtbar, was das Modell allein schafft.
+Meldet das Modell in `model+code` „kein passendes Angebot“, ergänzt das Programm die nötigen MCP-Daten und berechnet die Rangfolge. Der Lauf hält die Modellentscheidung und das geprüfte Ergebnis fest.
 
 **Ausnahme: fester Aufpreis pro Werktag** (seit 15.12.2026). Nennt der Auftrag einen festen Betrag pro eingespartem Werktag, entfällt der Abruf durch das Modell. In jedem Modus lädt dann das Programm alle Angebote, entscheidet und schreibt auch die Begründung. Solche Aufträge zeigen keinen Unterschied zwischen den Modi. Im Modellvergleich müssen sie getrennt ausgewiesen werden.
 
@@ -82,7 +82,7 @@ Jeder Lauf ergibt eine Datei in `laeufe/` oder im Ordner von `--runs-dir` (`laeu
 | `stages` | seit 16.12.2026: Schritte mit Startzeit in Sekunden, z. B. wann das Modell mit der Begründung begann |
 | `policy_raw`, `policy` | Vorgaben wie vom Modell geliefert und nach der Prüfung |
 | `tool_calls` | alle MCP-Aufrufe mit Argumenten, Antwort, Dauer und `caller` (`model` oder `code`) |
-| `evaluation` | Modus `code`: Rangfolge mit Punkten, ausgeschlossene Angebote mit Gründen |
+| `evaluation` | Rangfolge und Ausschlussgründe, wenn das Programm die Angebote vergleicht |
 | `attempts` | Modellmodi: jede Wahl des Modells mit gefundenen Problemen |
 | `result` | `status` (`empfehlung`, `kein_passendes_angebot`, `rueckfrage`, `pruefung_nicht_bestanden`, `technischer_fehler`) und Angebot |
 | `answer` | Begründung, `source` (`model` oder `code`), verworfene Texte |
@@ -232,7 +232,7 @@ Nicht geprüft: der Agent mit MongoDB Atlas, `gpt-4o-mini` mit Variante A und in
 - **Ausgelassene Wünsche bemerkt das Programm nicht.** Es warnt bei erfundenen Zahlen, aber nicht, wenn das Modell einen Teil des Auftrags überliest. Beispiel: Aus „am liebsten unter 200 Gramm“ wird nur „leicht“, aus „vom gut bewerteten Händler“ wird bei Qwen nichts. Deshalb zeigt die Ausgabe die erkannten Vorgaben vor dem Ergebnis.
 - **Erfundene Vorgaben werden nicht entfernt.** Eine Zahl, die nicht im Auftrag steht, erzeugt einen Hinweis, gilt aber trotzdem. Bei erfundenen Farben oder Ausstattungen gibt es keinen Hinweis.
 - **Die Textprüfung ist nicht vollständig.** Eine richtige Zahl beim falschen Angebot fällt nicht auf. Die Werte über der Begründung kommen deshalb immer direkt aus der Tool-Antwort.
-- **`model+code` prüft nicht, ob es ein besseres Angebot gibt**, und glaubt dem Modell ein „kein passendes Angebot“, auch wenn es nie Angebote abgerufen hat.
+- **Bei einer konkreten Empfehlung in `model+code` bestimmt das Modell die Rangfolge.** Das Programm prüft Pflichtvorgaben und genannte Werte des gewählten Angebots.
 - **Kontextgröße.** Eine freie Suche über die damals 13 Produkte brauchte bis zu 12.311 von 16.384 Token. Ein deutlich größerer Katalog braucht mehr Kontext oder eine engere Suche. Außerdem liefert `search_products` höchstens 50 Produkte, ohne die Angabe `max_results` sogar nur 10. Die Antwort sagt nicht, dass Treffer weggelassen wurden.
 
 ## Offene Punkte im Team
