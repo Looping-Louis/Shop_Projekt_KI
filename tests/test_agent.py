@@ -142,6 +142,26 @@ class PolicyTest(unittest.TestCase):
         ranked = rules.rank([offer("blau", 1000, color="Blau"), offer("schwarz", 2000, color="Schwarz")], policy)
         self.assertEqual([o.offer_id for _, o in ranked], ["schwarz", "blau"])
 
+    def test_color_in_front_of_product_is_required(self):
+        wish = {"attribute": "color", "op": "equal", "value": "Schwarz", "weight": "mittel"}
+        # So las qwen3.5:9b den Auftrag T11 in zwei Läufen.
+        policy = rules.read_policy(raw_policy(wished_attributes=[wish]), "Ich suche eine schwarze Powerbank mit 10.000 mAh.")
+        self.assertEqual((policy.required, policy.wishes), ([rules.Condition("color", "equal", "Schwarz")], []))
+        self.assertIn("Farbe Schwarz gilt als Pflicht", " ".join(policy.assumptions))
+
+        weiss = {"attribute": "color", "op": "equal", "value": "weiss"}
+        policy = rules.read_policy(raw_policy(required_attributes=[weiss]), "Eine weiße Powerbank, bitte.")
+        self.assertEqual(len(policy.required), 1)  # schon Pflicht: nicht doppelt, kein Hinweis
+        self.assertNotIn("Pflicht", " ".join(policy.assumptions))
+        self.assertTrue(rules.check_offer(offer(color="Weiß"), policy)[1] == [])
+
+        for order in ("Am liebsten eine schwarze Powerbank.", "Keine schwarze Powerbank.", "Eine graue oder schwarze Powerbank.",
+                      "Ich suche eine Powerbank, gern in Schwarz.", "Schwarzer Tee und eine Powerbank."):
+            with self.subTest(order=order):
+                policy = rules.read_policy(raw_policy(wished_attributes=[wish]), order)
+                self.assertEqual((policy.required, len(policy.wishes)), ([], 1))
+        self.assertEqual(rules.read_policy(raw_policy(), "Eine silberne Powerbank.").required[0].value, "Silber")
+
     def test_similar_names(self):
         products = [{"product_id": i, "name": n, "brand": "Teralume"} for i, n in
                     (("7", "Teralume Travel 20"), ("8", "Teralume Travel 20 Pro"))]
@@ -558,6 +578,22 @@ class ModelModesTest(AgentTestCase):
         self.assertEqual(level([fast, good, pricey], rules.Policy(priority_order=["total_price", "seller_rating"])), ["good"])
         self.assertEqual(level([], rules.Policy()), [])
 
+    async def test_checked_mode_keeps_right_choice_when_color_was_read_as_wish(self):
+        # T11, Lauf 1 und 2: Das Modell wählte richtig PB-007-A3 (schwarz), das Programm korrigierte auf PB-007-A2 (blau).
+        item = next(item for item in json.loads((ROOT / "testsatz.json").read_text(encoding="utf-8")) if item["id"] == "T11")
+        policy = raw_policy(max_total_price_eur=30, preferences=prefer("total_price"), required_attributes=[
+            {"attribute": "capacity_mah", "op": "min", "value": 10000},
+            {"attribute": "usb_c_output_ports", "op": "min", "value": 2},
+            {"attribute": "usb_a_output_ports", "op": "min", "value": 1}],
+            wished_attributes=[{"attribute": "color", "op": "equal", "value": "Schwarz", "weight": "mittel"}])
+        fetch = [[("get_product_details", {"product_id": "PB-007"}), ("get_offers", {"product_id": "PB-007"})]]
+        right = {"result": "recommendation", "offer_id": "PB-007-A3", "total_price_eur": 29.8,
+                 "delivery_days_max": 2, "explanation": "Das Angebot passt."}
+        run = await self.run_agent(FakeLlm(policy, fetch, decisions=[right]), "B", "model+code", order=item["order"])
+        self.assertEqual(run["result"]["offer"]["offer_id"], item["expected_offer_id"])
+        self.assertEqual((run["attempts"][0]["problems"], run["answer"]["source"]), ([], "model"))
+        self.assertIn("PB-007-A2", {entry["offer_id"] for entry in run["evaluation"]["excluded"]})
+
     async def test_checked_mode_corrects_false_no_match_with_full_offer_comparison(self):
         order = ("Ich möchte mindestens 15 W kabellos laden. Suche das günstigste Angebot "
                  "mit Lieferung innerhalb von drei Werktagen.")
@@ -612,6 +648,27 @@ class ErrorTest(AgentTestCase):
     async def test_mcp_server_unreachable(self):
         run = await agent.run_order("x", FakeLlm(self.policy), "http://127.0.0.1:9/mcp", variant="B")
         self.assertEqual((run["result"]["status"], run["error"]["stage"]), (agent.ERROR, "mcp_verbindung"))
+
+    async def test_cut_off_answer_is_a_technical_error(self):
+        # Lauf 2, T02: qwen3.5:9b schrieb beim Abrufen endlos weiter, bis das Zeitlimit von 1800 s ablief.
+        llm = Llm(LlmSettings("http://127.0.0.1:9/v1", "x", 0, None, None, 2, max_tokens=50))
+        response = SimpleNamespace(choices=[SimpleNamespace(finish_reason="length", message=SimpleNamespace(content="…"))],
+                                   usage=SimpleNamespace(prompt_tokens=10, completion_tokens=50))
+        create = AsyncMock(return_value=response)
+        with patch.object(llm._client.chat.completions, "create", create):
+            run = await self.run_agent(llm)
+        await llm.aclose()
+        self.assertEqual(create.call_args.kwargs["max_tokens"], 50)
+        self.assertEqual(run["result"]["status"], agent.ERROR)
+        self.assertEqual(run["error"]["stage"], "sprachmodell (verstehen)")
+        self.assertIn("Obergrenze von 50 Token", run["error"]["message"])
+        self.assertEqual(run["llm_calls"][-1]["finish_reason"], "length")
+
+    def test_answer_limit_is_configurable(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(LlmSettings.from_env().max_tokens, 2048)
+        with patch.dict(os.environ, {"LLM_MAX_TOKENS": ""}):
+            self.assertIsNone(LlmSettings.from_env().max_tokens)
 
     async def test_invalid_json_from_model(self):
         llm = Llm(LlmSettings("http://127.0.0.1:9/v1", "x", 0, None, None, 2))

@@ -157,6 +157,13 @@ TIE_PREFERENCES = {
     "delivery_time": re.compile(r"\b(?:schnell\w*|früher\w*|kürzer\w*\s+lieferzeit\w*)\b", re.I),
     "seller_rating": re.compile(r"\b(?:besser|höher|best)\w*\s+(?:(?:händler)?bewertung\w*|bewertet\w*)\b", re.I),
 }
+# Eine Farbe direkt vor "Powerbank" beschreibt das gesuchte Produkt: "eine schwarze Powerbank".
+COLORS = {"schwarz": "Schwarz", "weiß": "Weiß", "weiss": "Weiß", "blau": "Blau", "grau": "Grau", "silber": "Silber",
+          "rot": "Rot", "grün": "Grün", "gelb": "Gelb", "rosa": "Rosa", "pink": "Pink", "lila": "Lila",
+          "orange": "Orange", "braun": "Braun", "beige": "Beige", "gold": "Gold"}
+PRODUCT_COLOR = re.compile(rf"(?<![\w-])({'|'.join(COLORS)})(?:n|en)?(?:e[nmrs]?)?\s+power\s*bank", re.I)
+SOFT_OR_OPEN = re.compile(r"\b(?:gerne?|liebsten|lieber|möglich\w*|vorzugsweise|bevorzugt\w*|idealerweise|"
+                          r"kein\w*|nicht|oder|bzw|und)\b", re.I)
 
 
 def numbers_in(text: str) -> set[float]:
@@ -272,6 +279,19 @@ def _read_priority_order(order: str) -> list[str]:
     return [primary, *secondary] if len(secondary) == 1 else [primary]
 
 
+def _product_color(order: str) -> tuple[str, str] | None:
+    """(Farbe, Fundstelle), wenn der Auftrag das gesuchte Produkt über seine Farbe beschreibt.
+
+    Nicht bei Wunsch, Verneinung oder Auswahl im selben Satzteil ("am liebsten eine schwarze Powerbank",
+    "keine weiße Powerbank", "eine graue oder schwarze Powerbank").
+    """
+    for found in PRODUCT_COLOR.finditer(order):
+        clause = re.split(r"[.!?;,:]", order[:found.start()])[-1]
+        if not SOFT_OR_OPEN.search(clause):
+            return COLORS[found[1].lower()], found[0]
+    return None
+
+
 def read_policy(data: dict, order: str) -> Policy:
     """Macht aus der Modellausgabe geprüfte Vorgaben und notiert, was dabei auffällt."""
     policy = Policy(ambiguities=[text for text in data.get("ambiguities", []) if text.strip()],
@@ -346,6 +366,15 @@ def read_policy(data: dict, order: str) -> Policy:
         # Was schon Pflicht ist, unterscheidet die übrigen Angebote nicht mehr.
         if condition and condition not in policy.required and condition not in [w for w, _ in policy.wishes]:
             policy.wishes.append((condition, record["weight"]))
+
+    # Modelle lesen "eine schwarze Powerbank" mitunter als Wunsch. Die Farbe ist dann aber verlangt.
+    if found := _product_color(order):
+        color, phrase = found
+        same = lambda condition: condition.attribute == "color" and str(condition.value).casefold() == color.casefold()  # noqa: E731
+        policy.wishes = [(condition, weight) for condition, weight in policy.wishes if not same(condition)]
+        if not any(same(condition) for condition in policy.required):
+            policy.required.append(Condition("color", "equal", color))
+            policy.assumptions.append(f"„{phrase}“ beschreibt das gesuchte Produkt. Die Farbe {color} gilt als Pflicht.")
 
     if (not policy.priority_order and not policy.preferences and not policy.wishes
             and not policy.has_fixed_tradeoff and not policy.clarification):
@@ -458,7 +487,7 @@ def _meets(condition: Condition, offer: Offer) -> tuple[bool, str]:
     if isinstance(condition.value, bool):
         return actual is condition.value, f"{label}: {'ja' if actual else 'nein'}"
     if isinstance(condition.value, str):
-        return str(actual).lower() == condition.value.lower(), f"{label}: {actual}"
+        return str(actual).casefold() == condition.value.casefold(), f"{label}: {actual}"
     ok = {"min": actual >= condition.value, "max": actual <= condition.value,
           "equal": actual == condition.value}[condition.op]
     return ok, f"{label}: {format_number(actual)}{' ' + unit if unit else ''}"

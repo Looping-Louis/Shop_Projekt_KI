@@ -51,6 +51,7 @@ Diese Regeln muss die Sollrechnung der Versuche teilen, sonst weichen Soll und A
 - Unbekannt heißt nicht erfüllt. `0` und `false` sind dagegen bekannte Werte.
 - Nur lieferbare Angebote kommen infrage. Fehlt bei einem Katalogangebot die Verfügbarkeitsangabe, zählt eine vorhandene Lieferzeit als Hinweis auf Lieferbarkeit. Ein ausdrückliches `out_of_stock` hat Vorrang.
 - Technische Merkmale stehen am Produkt, Farbe und beigelegtes Kabel am Angebot.
+- Eine Farbe direkt vor „Powerbank“ („eine schwarze Powerbank“) ist Pflicht, auch wenn das Modell sie als Wunsch einordnet. Die Ausgabe nennt das als Hinweis. Nicht bei „gern“, „am liebsten“, „kein“ oder „schwarze oder weiße“ im selben Satzteil.
 - Vorlieben ergeben eine gewichtete Summe: hoch 3, mittel 2, niedrig 1. Je Kriterium bekommt das beste passende Angebot 1 Punkt, das schlechteste 0, dazwischen linear.
 - Eine ausdrückliche Regel wie „bei gleicher Händlerbewertung gewinnt der günstigere Preis“ legt eine Reihenfolge fest. Das Programm vergleicht zuerst die Bewertung. Der Gesamtpreis entscheidet bei gleicher Bewertung.
 - Ohne Vorliebe zählt der Gesamtpreis. Die Ausgabe nennt diese Annahme.
@@ -115,6 +116,7 @@ Die sechs Aufträge in [demo/auftraege.json](../demo/auftraege.json) wurden zum 
 | `LLM_TEMPERATURE`, `LLM_SEED` | `0`, `7` | leer = nicht senden |
 | `LLM_REASONING_EFFORT` | `none` | schaltet den Denkmodus aus, leer = nicht senden |
 | `LLM_TIMEOUT` | `180` | Sekunden je Anfrage |
+| `LLM_MAX_TOKENS` | `2048` | Höchstzahl Token je Antwort, leer = keine Grenze. Eine abgeschnittene Antwort ist ein technischer Fehler. So bricht eine Endlosschleife des Modells nach Minuten ab statt am Zeitlimit |
 | `SHOP_URL` | veröffentlichter Shop bei Render-MCP, sonst `http://127.0.0.1:5001` | Optionale Adresse für die Produktlinks. `--shop-url` hat Vorrang. |
 
 Der Agent startet den MCP-Server selbst über stdio und gibt ihm nur `CATALOG_*` und `MONGODB_*` weiter, nicht den Modellschlüssel. Mit `--mcp-url http://127.0.0.1:8000/mcp` nutzt er einen laufenden HTTP-Server. `--variant` muss dann zum Server passen.
@@ -185,6 +187,8 @@ Das richtige Ergebnis ist also eine Leistung von Modell und Programm zusammen. F
 | Verstehen | Qwen setzte am 15.12. beim Auftrag „preis“ einen Aufpreis von 1 € pro eingespartem Werktag, der im Auftrag nicht vorkommt. Der Agent antwortete mit einer Rückfrage statt mit PB-006-A1 | Wert wird jetzt mit Hinweis verworfen. Eine Rückfrage kommt nur noch, wenn der Auftrag von früherer oder schnellerer Lieferung spricht |
 | Begründung | Qwen schrieb „das günstigste … 24,80 €“, „drei Werktage länger“ (richtig: zwei) und „die einzige Variante“ (richtig: eine von drei) | Prüfung und zweiter Versuch ergänzt |
 | Auswahl | Qwen wählte am 16.12. (neuer Katalog, B, „preis“, Modus `model+code`) PB-006-A3 für 26,90 € mit „der niedrigste Preis unter den schnellsten Lieferzeiten“, obwohl es selbst „Gesamtpreis (hoch)“ erkannt hatte. Richtig: PB-006-A1 für 23,90 € | `model+code` ließ das damals durch, weil alle harten Vorgaben erfüllt waren. Seit dem 17.12. prüft das Programm auch die Rangfolge und korrigiert die Wahl. Aufzeichnung: [preis_model+code.json](../demo/aufzeichnungen/preis_model+code.json) |
+| Verstehen | Qwen las am 18.12. bei T11 „eine schwarze Powerbank“ in zwei Läufen auf zwei Rechnern als Wunsch. Das Modell wählte trotzdem das richtige schwarze Angebot, `model+code` korrigierte auf ein günstigeres blaues | Eine Farbe direkt vor „Powerbank“ gilt jetzt als Pflicht |
+| Abruf | Qwen schrieb am 18.12. beim Abrufen endlos weiter, bis der Kontext fast voll war (T02 in Lauf 2, wahrscheinlich auch T09 in Lauf 1). Der Lauf brach erst am Zeitlimit von 1.800 bzw. 1.200 s ab | `LLM_MAX_TOKENS` begrenzt jede Antwort, standardmäßig auf 2.048 Token |
 
 Im Modus `model+code` kam Llama beim unerfüllbaren Auftrag nur zufällig zum richtigen Ergebnis: Die erste Wahl war ein erfundenes Angebot, die zweite „kein passendes Angebot“.
 

@@ -10,6 +10,8 @@ deshalb nur Konfiguration:
     LLM_SEED              Standard 7; leer = nicht senden
     LLM_REASONING_EFFORT  Standard none (Denkmodus aus); leer = nicht senden
     LLM_TIMEOUT           Sekunden je Anfrage, Standard 180
+    LLM_MAX_TOKENS        Höchstzahl Token je Antwort, Standard 2048; leer = keine Grenze. Wiederholt sich
+                          das Modell endlos, bricht die Anfrage damit nach Minuten ab statt am Zeitlimit.
 """
 
 import json
@@ -35,6 +37,7 @@ class LlmSettings:
     seed: int | None
     reasoning_effort: str | None
     timeout: float
+    max_tokens: int | None = None
 
     @classmethod
     def from_env(cls, model: str | None = None) -> "LlmSettings":
@@ -52,6 +55,7 @@ class LlmSettings:
             seed=read("LLM_SEED", "7", int),
             reasoning_effort=read("LLM_REASONING_EFFORT", "none", str),
             timeout=read("LLM_TIMEOUT", "180", float) or 180.0,
+            max_tokens=read("LLM_MAX_TOKENS", "2048", int),
         )
 
     def to_dict(self) -> dict:
@@ -74,7 +78,7 @@ class Llm:
     async def chat(self, phase: str, messages: list[dict], tools: list[dict] | None = None,
                    schema: dict | None = None):
         options: dict = {}
-        for name in ("temperature", "seed", "reasoning_effort"):
+        for name in ("temperature", "seed", "reasoning_effort", "max_tokens"):
             if getattr(self.settings, name) is not None:
                 options[name] = getattr(self.settings, name)
         if tools:
@@ -102,6 +106,11 @@ class Llm:
             "completion_tokens": usage.completion_tokens if usage else None,
             "finish_reason": choice.finish_reason,
         })
+        if choice.finish_reason == "length":
+            # Eine abgeschnittene Antwort ist unbrauchbar: halbe Tool-Aufrufe oder halbes JSON.
+            limit = f"die Obergrenze von {self.settings.max_tokens} Token" if self.settings.max_tokens else "die Längengrenze"
+            raise LlmError(f"Die Antwort des Modells {self.settings.model} hat {limit} erreicht und wurde abgeschnitten. "
+                           "Meist wiederholt sich das Modell dann endlos.")
         return choice.message
 
     async def chat_json(self, phase: str, messages: list[dict], schema: dict) -> dict:
