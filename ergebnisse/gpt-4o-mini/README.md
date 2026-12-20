@@ -1,0 +1,1 @@
+Kommerzielles Vergleichsmodell. Ergebnisse je Versuchsreihe in eigenen Unterordnern.

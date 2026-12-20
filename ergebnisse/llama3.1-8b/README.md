@@ -1,0 +1,1 @@
+Zweites lokales Modell zum Vergleich. Ergebnisse je Versuchsreihe in eigenen Unterordnern.

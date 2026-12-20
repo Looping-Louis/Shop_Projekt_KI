@@ -1,0 +1,1 @@
+Hauptmodell. Ergebnisse je Versuchsreihe in eigenen Unterordnern.
