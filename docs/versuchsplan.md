@@ -23,8 +23,8 @@ Diese Größen gelten für alle Reihen. Ändert sich eine davon, sind die Läufe
 |---|---|---|
 | Katalog | [tests/fixtures/demo_catalog.json](../tests/fixtures/demo_catalog.json), Stand 16.12.2026 (12 Produkte, 42 Angebote), über `CATALOG_SOURCE=json` | Protokoll `settings.data`, Git-Commit |
 | MCP-Server | lokal über stdio, vom Agenten gestartet | Protokoll `settings.data.mcp` |
-| Temperatur, Seed | 0 und 7 | Protokoll `settings.llm` |
-| Denkmodus (Ollama) | aus (`LLM_REASONING_EFFORT=none`) | Protokoll `settings.llm` |
+| Temperatur, Seed | Temperatur 0, Seed 7 bei Ollama | Protokoll `settings.llm` |
+| Denkmodus | aus (`LLM_REASONING_EFFORT=none`, bei Luna fest gesetzt) | Protokoll `settings.llm` |
 | Kontext (Ollama) | 16.384 Token | Kurzcheck vor jeder Reihe |
 | Code und Prompts | ein Git-Commit für alle Reihen | Commit im Bericht nennen (`git rev-parse --short HEAD`) |
 
@@ -51,11 +51,11 @@ Die Datei wird im Repo abgelegt und committet, bevor die erste Reihe startet. Un
 
 ## Versuchsreihen
 
-Die Laufzahlen gelten für 20 Aufträge, Variante B und 3 Wiederholungen. Die Dauer ist geschätzt, und zwar aus den Protokollen vom 12. bis 16.12.2026 (Apple M4, am Netzteil): Qwen braucht im Modus `code` etwa 35 bis 70 s je Lauf, in `model+code` etwa 95 bis 115 s und in `model` 170 bis 240 s. Llama braucht 25 bis 50 s, `gpt-4o-mini` etwa 10 s. Die Kosten für `gpt-4o-mini` beruhen auf rund 0,16 US-Cent je Lauf im Modus `code` (13.12.2026). In `model+code` kommt ein Entscheidungsaufruf mit dem ganzen Verlauf dazu. Deshalb werden höchstens 0,4 Cent je Lauf angesetzt.
+Die Laufzahlen gelten für 20 Aufträge, Variante B und 3 Wiederholungen. Laut den Protokollen vom 12. bis 16.12.2026 (Apple M4, am Netzteil) braucht Qwen im Modus `code` etwa 35 bis 70 s je Lauf, in `model+code` etwa 95 bis 115 s und in `model` 170 bis 240 s. Llama braucht 25 bis 50 s. Laufzeit und Kosten für `gpt-6-luna` werden mit einem Probelauf in `model+code` geschätzt.
 
 | Reihe | Frage | Modelle | Variante | Modi | Läufe | Dauer | Kosten |
 |---|---|---|---|---|---|---|---|
-| **V1** | Modellvergleich (§ 2.4) | Qwen, `gpt-4o-mini` | B | `model+code` | 120 | Qwen ca. 1,8 h, gpt ca. 10 min | unter 0,25 $ |
+| **V1** | Modellvergleich (§ 2.4) | Qwen, `gpt-6-luna` | B | `model+code` | 120 | Qwen ca. 1,8 h, Luna nach Probelauf | Luna nach Probelauf |
 | **V2** | Wer prüft die Vorgaben? | Qwen | B | `code`, `model+code`, `model` | 180, davon 60 aus V1 | zusätzlich ca. 4,5 h | 0 |
 | **V3** | Rolle der Schnittstelle: A gegen B | Qwen | A (B aus V1) | `model+code` | 60 neu | ca. 1,8 h | 0 |
 | **V4** | weitere Frage aus dem Katalog | Qwen | B | `model+code` | je Variante 3 × Teilmenge | je nach Teilmenge | 0 |
@@ -69,9 +69,9 @@ In `model+code` wählt das Modell ein Angebot. Das Programm prüft dessen Pflich
 - In der Vorstudie lag Qwen in den Modellmodi bei 4 bis 5 von 5 Aufträgen, also nah am Programm, aber nicht fehlerfrei. Genau dort lässt sich zeigen, was die Prüfung im Code bringt.
 - Llama rief in der Vorstudie nie selbst `get_offers` auf. In den Modellmodi läge es nahe 0, der Vergleich würde dann vor allem den fehlenden Abruf messen.
 
-**Alle drei Modelle in V2?** Dagegen spricht nichts außer der Laufzeit. Mit Qwen, Llama und `gpt-4o-mini` in allen drei Modi sind es 540 Läufe statt 180:
-- Qwen braucht davon rund 6 h, Llama rund 2,5 h und `gpt-4o-mini` rund 30 min.
-- Die Kosten für `gpt-4o-mini` liegen bei höchstens 0,75 $.
+**Alle drei Modelle in V2?** Mit Qwen, Llama und `gpt-6-luna` in allen drei Modi sind es 540 Läufe statt 180.
+
+- Qwen braucht davon rund 6 h, Llama rund 2,5 h. Für Luna hängen Laufzeit und Kosten vom Probelauf ab.
 - Das Ergebnis wird breiter. Zeigt Llama in den Modellmodi nahe 0, ist auch das eine belegbare Aussage für KMU: Ein kleines lokales Modell braucht die Prüfung im Code.
 - Die Begründung für Qwen als Hauptmodell bleibt trotzdem stehen.
 
@@ -115,9 +115,10 @@ caffeinate -i .venv/bin/python agent.py --orders testsatz.json --repeat 3 --vari
 **Nur nach Freigabe**, kostenpflichtig. Der Schlüssel wird im Terminal eingegeben und landet weder im Verlauf noch im Repo:
 
 ```sh
-read -s LLM_API_KEY; export LLM_API_KEY
-LLM_BASE_URL=https://api.openai.com/v1 LLM_REASONING_EFFORT= \
-  .venv/bin/python agent.py --orders testsatz.json --repeat 3 --variant B --mode model+code --model gpt-4o-mini --runs-dir laeufe/v1/gpt-4o-mini
+read -rs LLM_API_KEY
+export LLM_API_KEY
+CATALOG_SOURCE=json LLM_BASE_URL=https://api.openai.com/v1 \
+  .venv/bin/python agent.py --orders testsatz.json --repeat 3 --variant B --mode model+code --model gpt-6-luna --runs-dir laeufe/v1/gpt-6-luna
 ```
 
 Erst einen einzelnen Auftrag laufen lassen und dessen Token in `llm_calls` des Protokolls prüfen. Daraus ergeben sich die tatsächlichen Kosten.

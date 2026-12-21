@@ -216,6 +216,8 @@ export CATALOG_SOURCE=json
 
 Den MCP-Server startet der Agent selbst. Mit `--variant A|B` wählt man die Schnittstelle, mit `--mode code|model+code|model`, wer die Vorgaben prüft.
 
+Für OpenAI nutzt der Agent `gpt-6-luna` über Chat Completions. Er setzt `reasoning_effort="none"`, damit Luna die Shop-Funktionen aufrufen kann. [OpenAI-Konfiguration](docs/agent.md#openai-statt-ollama)
+
 - [docs/demo.md](docs/demo.md): Startfolge und Ablauf der Vorführung
 - [docs/agent.md](docs/agent.md): Aufbau, Regeln, Laufprotokoll, Testergebnisse und Grenzen
 - [docs/versuchsplan.md](docs/versuchsplan.md): Versuchsreihen für den Bericht, mit Befehlen, Laufzahlen und Dauer

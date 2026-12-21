@@ -111,10 +111,10 @@ Die sechs Aufträge in [demo/auftraege.json](../demo/auftraege.json) wurden zum 
 | Variable | Standard | Bedeutung |
 |---|---|---|
 | `LLM_BASE_URL` | `http://127.0.0.1:11434/v1` | Adresse des Modellanbieters |
-| `LLM_MODEL` | `qwen3.5:9b` | Modell, auch über `--model` |
+| `LLM_MODEL` | `qwen3.5:9b` lokal, `gpt-6-luna` am OpenAI-Endpunkt | Modell, auch über `--model` |
 | `LLM_API_KEY` | leer | nur für kommerzielle Anbieter, nie ins Repo |
-| `LLM_TEMPERATURE`, `LLM_SEED` | `0`, `7` | leer = nicht senden |
-| `LLM_REASONING_EFFORT` | `none` | schaltet den Denkmodus aus, leer = nicht senden |
+| `LLM_TEMPERATURE`, `LLM_SEED` | `0`, `7` | leer = nicht senden. Bei Luna entfällt der veraltete Parameter `seed`. |
+| `LLM_REASONING_EFFORT` | `none` | schaltet den Denkmodus aus, leer = nicht senden. Bei Luna sendet der Agent immer `none`. |
 | `LLM_TIMEOUT` | `180` | Sekunden je Anfrage |
 | `LLM_MAX_TOKENS` | `2048` | Höchstzahl Token je Antwort, leer = keine Grenze. Eine abgeschnittene Antwort ist ein technischer Fehler. So bricht eine Endlosschleife des Modells nach Minuten ab statt am Zeitlimit |
 | `SHOP_URL` | veröffentlichter Shop bei Render-MCP, sonst `http://127.0.0.1:5001` | Optionale Adresse für die Produktlinks. `--shop-url` hat Vorrang. |
@@ -124,13 +124,14 @@ Der Agent startet den MCP-Server selbst über stdio und gibt ihm nur `CATALOG_*`
 ### OpenAI statt Ollama
 
 ```sh
-read -s LLM_API_KEY; export LLM_API_KEY      # Eingabe bleibt unsichtbar und landet nicht im Verlauf
-export LLM_BASE_URL=https://api.openai.com/v1 LLM_REASONING_EFFORT=
-.venv/bin/python agent.py --model gpt-4o-mini "…"
-.venv/bin/python agent.py --model gpt-4o-mini --variant B --orders demo/auftraege.json   # alle fünf Aufträge
+read -rs LLM_API_KEY
+export LLM_API_KEY
+export CATALOG_SOURCE=json LLM_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-6-luna
+.venv/bin/python agent.py "Ich suche eine Powerbank mit USB-C für höchstens 30 Euro."
+.venv/bin/python agent.py --variant B --orders demo/auftraege.json
 ```
 
-Die fünf Demo-Aufträge brauchten zusammen 47.679 Token Eingabe und 1.498 Token Ausgabe. Das sind rund 0,8 US-Cent bei 0,15 $ und 0,60 $ je 1 Mio. Token (Listenpreise, Dezember 2026). Auftrag und Katalogdaten gehen dabei an den Anbieter. Ergebnisse: [Stichprobe mit gpt-4o-mini](#stichprobe-mit-gpt-4o-mini).
+Der Agent übergibt die Shop-Funktionen als `tools` an Chat Completions und führt Modellaufrufe dieser Funktionen über seinen MCP-Client aus. Luna benötigt dafür `reasoning_effort="none"`. Die Tokenobergrenze `LLM_MAX_TOKENS` wird als `max_completion_tokens` gesendet. Auftrag und abgerufene Katalogdaten gehen dabei an OpenAI. [GPT-6 Luna in der OpenAI-Dokumentation](https://developers.openai.com/api/docs/models/gpt-6-luna)
 
 ## Ergebnisse
 
@@ -158,6 +159,8 @@ Nach dieser Reihe wurde nur noch die Prüfung der Begründungstexte geändert (P
 ### Stichprobe mit gpt-4o-mini
 
 Am 13.12.2026 liefen die fünf Aufträge je einmal mit dem kommerziellen Modell `gpt-4o-mini`: Variante B, Modus `code`, `CATALOG_SOURCE=json`, Temperatur 0, Seed 7. Alle fünf Ergebnisse entsprachen dem Soll, technische Fehler gab es keine.
+
+Die Läufe brauchten zusammen 47.679 Eingabe- und 1.498 Ausgabetoken. Das entsprach rund 0,8 US-Cent bei den damaligen Listenpreisen von 0,15 $ je Million Eingabetoken und 0,60 $ je Million Ausgabetoken.
 
 | Auftrag | Ergebnis | Dauer | MCP-Aufrufe vom Modell | MCP-Aufrufe vom Programm |
 |---|---|---|---|---|
@@ -248,7 +251,7 @@ Nicht geprüft: der Agent mit MongoDB Atlas, `gpt-4o-mini` mit Variante A und in
 | Regel „fehlende Verfügbarkeit gilt als lieferbar“ bestätigen. Die Website zeigt dann „Lieferbar“, obwohl der Datensatz nichts dazu sagt | Person 1, 2 |
 | `search_products` meldet nicht, wenn die Trefferliste gekürzt ist. Ein Feld mit der Gesamtzahl der Treffer würde helfen, ändert aber die Schnittstelle und muss vor der Messreihe entschieden sein | Person 3, 5 |
 | Bewertungsregeln für die Sollrechnung abstimmen, mindestens 20 Aufträge mit Soll auf dem neuen Katalog, Format in [versuchsplan.md](versuchsplan.md#testsatz-person-5) | Person 5 |
-| Versuchsreihen V1 bis V4 nach [versuchsplan.md](versuchsplan.md), Läufe mit `gpt-4o-mini` erst nach Freigabe | Person 4, 5 |
+| Versuchsreihen V1 bis V4 nach [versuchsplan.md](versuchsplan.md), Läufe mit `gpt-6-luna` erst nach Freigabe | Person 4, 5 |
 | Zusätzliche Forschungsfragen: Projektbeschreibung und Teamplan nennen mindestens eine, die Folien mindestens zwei | alle |
 
 Den Stand aller Rollen gegen die Projektbeschreibung zeigt [projektstand.md](projektstand.md).

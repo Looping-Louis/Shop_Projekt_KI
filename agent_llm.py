@@ -4,11 +4,11 @@ Ollama und viele andere Anbieter sprechen dieselbe Schnittstelle. Ein Modellwech
 deshalb nur Konfiguration:
 
     LLM_BASE_URL          Adresse, Standard http://127.0.0.1:11434/v1 (Ollama)
-    LLM_MODEL             Modellname, Standard siehe DEFAULT_MODEL
+    LLM_MODEL             Modellname, Standard bei OpenAI gpt-6-luna, sonst qwen3.5:9b
     LLM_API_KEY           Schlüssel; Ollama braucht keinen. Nie ins Repository schreiben.
     LLM_TEMPERATURE       Standard 0; leer = Voreinstellung des Anbieters
-    LLM_SEED              Standard 7; leer = nicht senden
-    LLM_REASONING_EFFORT  Standard none (Denkmodus aus); leer = nicht senden
+    LLM_SEED              Standard 7; leer = nicht senden. Entfällt bei gpt-6-luna.
+    LLM_REASONING_EFFORT  Standard none (Denkmodus aus); leer = nicht senden, bei gpt-6-luna immer none
     LLM_TIMEOUT           Sekunden je Anfrage, Standard 180
     LLM_MAX_TOKENS        Höchstzahl Token je Antwort, Standard 2048; leer = keine Grenze. Wiederholt sich
                           das Modell endlos, bricht die Anfrage damit nach Minuten ab statt am Zeitlimit.
@@ -17,12 +17,14 @@ deshalb nur Konfiguration:
 import json
 import os
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 import openai
 
 DEFAULT_BASE_URL = "http://127.0.0.1:11434/v1"
 DEFAULT_MODEL = "qwen3.5:9b"
+OPENAI_BASE_URL = "https://api.openai.com/v1"
+LUNA_MODEL = "gpt-6-luna"
 
 
 class LlmError(Exception):
@@ -48,9 +50,11 @@ class LlmSettings:
             except ValueError:
                 raise LlmError(f"{name}={value!r} ist keine gültige Zahl.")
 
+        base_url = os.environ.get("LLM_BASE_URL") or DEFAULT_BASE_URL
+        default_model = LUNA_MODEL if base_url.rstrip("/") == OPENAI_BASE_URL else DEFAULT_MODEL
         return cls(
-            base_url=os.environ.get("LLM_BASE_URL") or DEFAULT_BASE_URL,
-            model=model or os.environ.get("LLM_MODEL") or DEFAULT_MODEL,
+            base_url=base_url,
+            model=model or os.environ.get("LLM_MODEL") or default_model,
             temperature=read("LLM_TEMPERATURE", "0", float),
             seed=read("LLM_SEED", "7", int),
             reasoning_effort=read("LLM_REASONING_EFFORT", "none", str),
@@ -66,6 +70,9 @@ class Llm:
     """Schickt Nachrichten an das Modell und merkt sich Dauer und Tokenzahl jeder Anfrage."""
 
     def __init__(self, settings: LlmSettings):
+        if settings.model == LUNA_MODEL:
+            # Chat Completions unterstützt Funktionsaufrufe mit Luna nur ohne Denkmodus.
+            settings = replace(settings, reasoning_effort="none", seed=None)
         self.settings = settings
         self.calls: list[dict] = []
         self._client = openai.AsyncOpenAI(
@@ -78,9 +85,12 @@ class Llm:
     async def chat(self, phase: str, messages: list[dict], tools: list[dict] | None = None,
                    schema: dict | None = None):
         options: dict = {}
-        for name in ("temperature", "seed", "reasoning_effort", "max_tokens"):
+        for name in ("temperature", "seed", "reasoning_effort"):
             if getattr(self.settings, name) is not None:
                 options[name] = getattr(self.settings, name)
+        if self.settings.max_tokens is not None:
+            limit_parameter = "max_completion_tokens" if self.settings.model == LUNA_MODEL else "max_tokens"
+            options[limit_parameter] = self.settings.max_tokens
         if tools:
             options["tools"] = tools
         if schema:

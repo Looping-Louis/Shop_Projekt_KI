@@ -404,6 +404,41 @@ class FlowTest(AgentTestCase):
                          [("model", "search_products"), ("model", "get_product_details"), ("model", "get_offers"),
                           ("code", "search_products")])
 
+    async def test_luna_uses_chat_completions_with_mcp_tools(self):
+        env = {"LLM_BASE_URL": "https://api.openai.com/v1/", "LLM_REASONING_EFFORT": "high"}
+        with patch.dict(os.environ, env, clear=True):
+            llm = Llm(LlmSettings.from_env())
+        tool_call = SimpleNamespace(id="call_offers", function=SimpleNamespace(
+            name="get_offers", arguments=json.dumps({"product_id": "PB-006"})))
+        messages = [
+            SimpleNamespace(content=json.dumps(self.policy), tool_calls=None),
+            SimpleNamespace(content=None, tool_calls=[tool_call]),
+            SimpleNamespace(content="FERTIG", tool_calls=None),
+            SimpleNamespace(content="Das Angebot passt.", tool_calls=None),
+        ]
+        create = AsyncMock(side_effect=[
+            SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason=reason)], usage=None)
+            for message, reason in zip(messages, ("stop", "tool_calls", "stop", "stop"), strict=True)
+        ])
+        async with contextlib.aclosing(llm):
+            with patch.object(llm._client.chat.completions, "create", create):
+                run = await self.run_agent(llm)
+
+        self.assertEqual(run["result"]["status"], agent.RECOMMENDATION)
+        self.assertTrue(any(c["caller"] == "model" and c["tool"] == "get_offers" and c["ok"]
+                            for c in run["tool_calls"]))
+        understand, fetch, follow_up, explain = [call.kwargs for call in create.await_args_list]
+        for request in (understand, fetch, follow_up, explain):
+            self.assertEqual(request["model"], "gpt-6-luna")
+            self.assertEqual(request["reasoning_effort"], "none")
+            self.assertEqual(request["max_completion_tokens"], 2048)
+            self.assertNotIn("max_tokens", request)
+            self.assertNotIn("seed", request)
+        self.assertEqual(understand["response_format"]["type"], "json_schema")
+        self.assertIn("get_offers", [tool["function"]["name"] for tool in fetch["tools"]])
+        self.assertIn("call_offers", [message["tool_call_id"] for message in follow_up["messages"]
+                                      if message["role"] == "tool"])
+
     async def test_filtered_answer_is_completed(self):
         llm = FakeLlm(self.policy, [[("get_offers", {"product_id": "PB-006", "max_total_price_eur": 5})]])
         run = await self.run_agent(llm, "B")
