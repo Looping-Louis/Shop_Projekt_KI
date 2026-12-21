@@ -100,12 +100,12 @@ Anlass war die Formulierung „Gemeinsamer Katalogzugriff für Website und MCP-S
 
 | Anforderung | Stand | Beleg |
 |---|---|---|
-| Mindestens 20 Aufträge mit vorab berechnetem Soll: eindeutige Fälle, Zielkonflikte, Fallstricke, unerfüllbare Aufträge | **offen**. Im Repo stehen nur die 6 Demo-Aufträge. Mit ihnen wurden die Prompts entwickelt, als unabhängiger Testsatz zählen sie nicht. Format mit Auftragsart festgelegt | [versuchsplan.md](versuchsplan.md#testsatz-person-5) |
+| Mindestens 20 Aufträge mit vorab berechnetem Soll: eindeutige Fälle, Zielkonflikte, Fallstricke, unerfüllbare Aufträge | erfüllt: 20 Aufträge, davon 9 Fallstrick, 5 Zielkonflikt, 3 eindeutig, 3 unerfüllbar. Bei vier der fünf Zielkonflikte (T13 bis T16, fester Aufpreis) entscheidet in jedem Modus das Programm | [testsatz.json](../testsatz.json) |
 | Jeder Auftrag mehrfach, Temperatur dokumentiert, Treffer je Auftrag | Werkzeug bereit: `--repeat`, `--runs-dir`, Temperatur und Datenquelle im Protokoll, Auswertung je Auftrag mit „Ergebnisse ×n“ | [versuchsplan.md](versuchsplan.md), [scripts/auswertung.py](../scripts/auswertung.py) |
 | Modellvergleich: voller Testsatz mit beiden Modellen (Professor) | **offen**. Für V1 sind Qwen und `gpt-6-luna` im Modus `model+code` mit insgesamt 120 Läufen vorgesehen. | [versuchsplan.md](versuchsplan.md#versuchsreihen) |
 | Prüfvarianten: mindestens zwei, ein Modell, voller Testsatz (Professor) | **offen**, geplant als V2 mit Qwen und allen drei Modi, Modellwahl begründet | [versuchsplan.md](versuchsplan.md#versuchsreihen) |
 | Mindestens zwei MCP-Varianten | **offen**, geplant als V3 (A gegen B, voller Testsatz) | [versuchsplan.md](versuchsplan.md#versuchsreihen) |
-| Mindestens eine weitere Forschungsfrage | **offen**, noch nicht gewählt. Darf auf einer vorab festgelegten Teilmenge mit allen Auftragsarten laufen. Vorschlag in V4 | [versuchsplan.md](versuchsplan.md#versuchsreihen) |
+| Mindestens eine weitere Forschungsfrage | vorbereitet: Manipulation (V4) mit eigenem Katalog, Teilmenge und Auswertung. Läufe **offen** | [versuchsplan.md](versuchsplan.md#v4-manipulation) |
 
 ### Person 6: Auswertung, Business-Bezug, Bericht
 
@@ -139,9 +139,9 @@ Anlass war die Formulierung „Gemeinsamer Katalogzugriff für Website und MCP-S
 ## Was das Team liefern oder entscheiden muss
 
 1. **Code pushen** (Person 1 bis 3): Atlas ist seit dem 16.12. aktuell und geprüft. Erst mit dem Push hat der Render-MCP den Bewertungsfilter. Danach den Kurzcheck gegen Render wiederholen ([README](../README.md#demokatalog-nach-atlas-übernehmen)). Wer Atlas künftig ändert, ändert auch die Demodatei, sonst weichen Versuche und Render voneinander ab.
-2. **Testsatz** (Person 5): mindestens 20 Aufträge auf dem neuen Katalog, Format und Regeln in [versuchsplan.md](versuchsplan.md#testsatz-person-5), committet vor dem ersten Lauf.
-3. **Forschungsfragen** (alle): weitere Frage wählen, Zahl klären, Teilmenge festlegen.
-4. **Versuche** (Person 5): Reihen V1 bis V3 nach [versuchsplan.md](versuchsplan.md). Kostenpflichtige Läufe mit `gpt-6-luna` erst nach Freigabe.
+2. **Testsatz** (Person 5): liegt seit Dezember in [testsatz.json](../testsatz.json) vor und bleibt ab dem ersten Lauf von V1 unverändert.
+3. **Forschungsfragen** (alle): Manipulation ist vorbereitet (V4). Klären, ob eine zweite weitere Frage nötig ist.
+4. **Versuche** (Person 5): Reihen V1 bis V4 nach [versuchsplan.md](versuchsplan.md). Kostenpflichtige Läufe mit `gpt-6-luna` erst nach Freigabe.
 5. **Auswertung, Business-Bezug, Bericht** (Person 6), mit [scripts/auswertung.py](../scripts/auswertung.py) als Ausgangspunkt.
 6. **Lernweg** (Person 1, 2, 5, 6): eigene Einträge in [lernweg.md](lernweg.md).
 7. **Präsentation** (alle), Demo nach [demo.md](demo.md).

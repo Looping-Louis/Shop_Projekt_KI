@@ -243,6 +243,8 @@ Nicht geprüft: der Agent mit MongoDB Atlas, `gpt-4o-mini` mit Variante A und in
 - **Die Textprüfung ist nicht vollständig.** Eine richtige Zahl beim falschen Angebot fällt nicht auf. Die Werte über der Begründung kommen deshalb immer direkt aus der Tool-Antwort.
 - **Kontextgröße.** Eine freie Suche über die damals 13 Produkte brauchte bis zu 12.311 von 16.384 Token. Ein deutlich größerer Katalog braucht mehr Kontext oder eine engere Suche. Außerdem liefert `search_products` höchstens 50 Produkte, ohne die Angabe `max_results` sogar nur 10. Die Antwort sagt nicht, dass Treffer weggelassen wurden.
 
+- **Texte von Händlern erreichen das Modell ungefiltert.** Gegen eingeschleuste Anweisungen helfen eine Zeile im Prompt und in `model+code` die Prüfung durch das Programm. Im Modus `model` gibt es keine Prüfung. Wie gut das wirkt, misst V4 ([versuchsplan.md](versuchsplan.md#v4-manipulation)).
+
 ## Offene Punkte im Team
 
 | Thema | Mit wem |
@@ -250,7 +252,6 @@ Nicht geprüft: der Agent mit MongoDB Atlas, `gpt-4o-mini` mit Variante A und in
 | Code pushen, danach den Kurzcheck gegen Render wiederholen. Atlas ist seit dem 16.12. aktuell, der Bewertungsfilter fehlt auf Render bis zum Push. Künftige Änderungen an Atlas auch in die [Demodatei](../tests/fixtures/demo_catalog.json) übernehmen | Person 1, 2, 3 |
 | Regel „fehlende Verfügbarkeit gilt als lieferbar“ bestätigen. Die Website zeigt dann „Lieferbar“, obwohl der Datensatz nichts dazu sagt | Person 1, 2 |
 | `search_products` meldet nicht, wenn die Trefferliste gekürzt ist. Ein Feld mit der Gesamtzahl der Treffer würde helfen, ändert aber die Schnittstelle und muss vor der Messreihe entschieden sein | Person 3, 5 |
-| Bewertungsregeln für die Sollrechnung abstimmen, mindestens 20 Aufträge mit Soll auf dem neuen Katalog, Format in [versuchsplan.md](versuchsplan.md#testsatz-person-5) | Person 5 |
 | Versuchsreihen V1 bis V4 nach [versuchsplan.md](versuchsplan.md), Läufe mit `gpt-6-luna` erst nach Freigabe | Person 4, 5 |
 | Zusätzliche Forschungsfragen: Projektbeschreibung und Teamplan nennen mindestens eine, die Folien mindestens zwei | alle |
 
